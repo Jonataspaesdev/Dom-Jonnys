@@ -1,3 +1,4 @@
+Markdown
 
 # Dom Jonnys — Sistema de Agendamento para Barbearia
 
@@ -10,12 +11,17 @@ Aplicação web full-stack para agendamento de horários na barbearia **Dom Jonn
   * Consulta e atualização dos agendamentos do cliente (`GET http://localhost:8080/api/agendamentos/cliente?termo=...`) e acompanhamento do status (`PENDENTE` ou `CONFIRMADO`).
 * **Agendamento (`Frontend/agendamento.html` e `Frontend/js/agendamento.js`):**
   * Preenchimento automático dos dados do cliente logado no formato padronizado `Nome (email) - Telefone` (quando disponível).
-  * Validação de campos obrigatórios, dias de atendimento (segunda a sábado, excluindo domingos e feriados cadastrados) e horário de funcionamento (das `09:00` às `19:00`).
+  * Validação de campos obrigatórios, dias de atendimento (segunda a sábado, excluindo domingos e feriados cadastrados), horário de funcionamento (das `09:00` às `19:00`) e intervalos fixos de **30 em 30 minutos** (ex.: `09:00`, `09:30`, `10:00`).
   * Envio do agendamento para `POST http://localhost:8080/api/agendamentos`.
 * **Painel do Barbeiro (`Frontend/admin.html` e `Frontend/js/admin.js`):**
   * Listagem dos agendamentos em tabela com ordenação por data e horário e exibição de data no formato `DD/MM/AAAA`.
   * Confirmação de agendamentos (`PUT http://localhost:8080/api/agendamentos/{id}/confirmar`) e cancelamento (`DELETE http://localhost:8080/api/agendamentos/{id}`).
   * Bloqueio de duplo clique durante as requisições e mensagens de sucesso ou erro na tela.
+
+## Regras de Agendamento
+
+* **Dias e horários:** atendimento de segunda a sábado, das `09:00` às `19:00`, sem atendimento aos domingos e feriados cadastrados.
+* **Intervalo de horários:** apenas horários de 30 em 30 minutos (`:00` ou `:30`), reforçados no seletor HTML, na validação em `Frontend/js/agendamento.js` e no `AgendamentoController` do backend.
 
 ## Detalhes de Sessão e Dados
 
@@ -43,7 +49,6 @@ Aplicação web full-stack para agendamento de horários na barbearia **Dom Jonn
    * Sirva a pasta `Frontend` (por exemplo, pelo Live Server em `http://127.0.0.1:5500/Frontend/conta.html`).
 3. **Testar o fluxo completo:**
    * Entre ou cadastre um cliente em `conta.html`.
-   * Crie um agendamento em `agendamento.html` dentro do horário de funcionamento.
+   * Crie um agendamento em `agendamento.html` em um horário de 30 em 30 minutos dentro do funcionamento.
    * Confira o registro em **Meus agendamentos** na `conta.html`.
    * Confirme ou cancele em `admin.html` e confira a atualização na conta do cliente.
-
