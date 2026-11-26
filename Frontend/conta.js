@@ -1,4 +1,5 @@
 const API_BASE = "http://localhost:8080/api/clientes";
+const AGENDAMENTOS_API = "http://localhost:8080/api/agendamentos";
 const STORAGE_KEY = "domjonnys_cliente";
 
 const formLogin = document.getElementById("form-login");
@@ -7,6 +8,9 @@ const mensagemEl = document.getElementById("mensagem");
 const statusSessaoEl = document.getElementById("status-sessao");
 const btnIrAgendamento = document.getElementById("btn-ir-agendamento");
 const btnSair = document.getElementById("btn-sair");
+const boxAgendamentos = document.getElementById("box-agendamentos");
+const listaAgendamentosEl = document.getElementById("lista-agendamentos");
+const btnAtualizarAgendamentos = document.getElementById("btn-atualizar-agendamentos");
 
 function mostrarMensagem(texto, erro = false) {
   mensagemEl.textContent = texto;
@@ -18,23 +22,87 @@ function salvarSessao(cliente) {
   atualizarEstadoTela();
 }
 
-function atualizarEstadoTela() {
+function obterClienteLogado() {
   const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) {
-    statusSessaoEl.textContent = "Você não está logado no momento.";
-    btnSair.style.display = "none";
+  if (!raw) return null;
+
+  try {
+    return JSON.parse(raw);
+  } catch {
+    localStorage.removeItem(STORAGE_KEY);
+    return null;
+  }
+}
+
+async function buscarPorTermo(termo) {
+  const encoded = encodeURIComponent(termo.trim());
+  const res = await fetch(`${AGENDAMENTOS_API}/cliente?termo=${encoded}`);
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const dados = await res.json();
+  return Array.isArray(dados) ? dados : [];
+}
+
+async function carregarAgendamentosCliente(cliente) {
+  if (!cliente || !listaAgendamentosEl) return;
+
+  const termos = [...new Set([cliente.email, cliente.nome].filter((v) => typeof v === "string" && v.trim() !== ""))];
+  if (termos.length === 0) {
+    listaAgendamentosEl.innerHTML = "<p>Você ainda não possui agendamentos.</p>";
     return;
   }
 
+  listaAgendamentosEl.innerHTML = "<p>Carregando agendamentos...</p>";
+
   try {
-    const cliente = JSON.parse(raw);
-    statusSessaoEl.textContent = `Logado como: ${cliente.nome} (${cliente.email})`;
-    btnSair.style.display = "inline-block";
+    const resultados = await Promise.all(termos.map((t) => buscarPorTermo(t)));
+    const mapaPorId = new Map();
+
+    for (const lista of resultados) {
+      for (const ag of lista) {
+        const chave = ag.id ?? JSON.stringify(ag);
+        mapaPorId.set(chave, ag);
+      }
+    }
+
+    const agendamentos = Array.from(mapaPorId.values());
+
+    if (agendamentos.length === 0) {
+      listaAgendamentosEl.innerHTML = "<p>Você ainda não possui agendamentos.</p>";
+      return;
+    }
+
+    listaAgendamentosEl.innerHTML = agendamentos
+      .map(
+        (ag) => `
+          <div style="border: 1px solid #ccc; padding: 8px; margin: 8px 0;">
+            <strong>${ag.servico || "Serviço"}</strong><br />
+            Data: ${ag.data || "-"} | Horário: ${ag.horario || "-"}<br />
+            Status: ${ag.status || "PENDENTE"}
+          </div>
+        `
+      )
+      .join("");
   } catch {
-    localStorage.removeItem(STORAGE_KEY);
+    listaAgendamentosEl.innerHTML = "<p>Erro ao conectar com o servidor em localhost:8080.</p>";
+  }
+}
+
+function atualizarEstadoTela() {
+  const cliente = obterClienteLogado();
+  if (!cliente) {
     statusSessaoEl.textContent = "Você não está logado no momento.";
     btnSair.style.display = "none";
+    boxAgendamentos.style.display = "none";
+    listaAgendamentosEl.innerHTML = "";
+    return;
   }
+
+  statusSessaoEl.textContent = `Logado como: ${cliente.nome} (${cliente.email})`;
+  btnSair.style.display = "inline-block";
+  boxAgendamentos.style.display = "block";
+  carregarAgendamentosCliente(cliente);
 }
 
 formLogin.addEventListener("submit", async (e) => {
@@ -96,6 +164,11 @@ formCadastro.addEventListener("submit", async (e) => {
   } catch {
     mostrarMensagem("Erro ao conectar com o servidor em localhost:8080.", true);
   }
+});
+
+btnAtualizarAgendamentos.addEventListener("click", () => {
+  const cliente = obterClienteLogado();
+  if (cliente) carregarAgendamentosCliente(cliente);
 });
 
 btnSair.addEventListener("click", () => {

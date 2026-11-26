@@ -100,6 +100,21 @@ public class AgendamentoController {
         return ResponseEntity.ok(agendamentos);
     }
 
+    @GetMapping("/cliente")
+    public ResponseEntity<List<Agendamento>> listarAgendamentosPorCliente(@RequestParam String termo) {
+        String termoLimpo = termo == null ? "" : termo.trim().toLowerCase();
+        if (termoLimpo.isEmpty()) {
+            return ResponseEntity.ok(List.of());
+        }
+
+        List<Agendamento> filtrados = agendamentoRepository.findAll().stream()
+                .filter(a -> a.getClienteInfo() != null &&
+                             a.getClienteInfo().toLowerCase().contains(termoLimpo))
+                .toList();
+
+        return ResponseEntity.ok(filtrados);
+    }
+
     @PutMapping("/{id}/confirmar")
     public ResponseEntity<Agendamento> confirmarAgendamento(@PathVariable Long id) {
         return agendamentoRepository.findById(id).map(agendamento -> {

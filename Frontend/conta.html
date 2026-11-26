@@ -12,7 +12,7 @@
 
     <section id="box-login">
       <h2>Entrar</h2>
-      <form id="form-login">
+      <form id="form-login" autocomplete="off">
         <label>
           E-mail
           <input type="email" id="login-email" required />
@@ -31,7 +31,7 @@
 
     <section id="box-cadastro">
       <h2>Criar conta</h2>
-      <form id="form-cadastro">
+      <form id="form-cadastro" autocomplete="off">
         <label>
           Nome completo
           <input type="text" id="cad-nome" required />
@@ -54,6 +54,14 @@
         <br />
         <button type="submit">Cadastrar</button>
       </form>
+    </section>
+
+    <hr />
+
+    <section id="box-agendamentos" style="display: none;">
+      <h2>Meus agendamentos</h2>
+      <button type="button" id="btn-atualizar-agendamentos">Atualizar lista</button>
+      <div id="lista-agendamentos"></div>
     </section>
 
     <p id="mensagem"></p>
