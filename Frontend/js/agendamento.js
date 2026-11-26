@@ -1,3 +1,6 @@
+const API_AGENDAMENTOS = 'http://localhost:8080/api/agendamentos';
+const STORAGE_KEY = 'domjonnys_cliente';
+
 const FERIADOS = new Set([
     '2026-01-01',
     '2026-04-21',
@@ -19,20 +22,70 @@ const FERIADOS = new Set([
     '2027-12-25'
 ]);
 
+function obterClienteLogado() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+
+    try {
+        return JSON.parse(raw);
+    } catch {
+        localStorage.removeItem(STORAGE_KEY);
+        return null;
+    }
+}
+
+function formatarClienteInfo(cliente) {
+    if (!cliente) return '';
+
+    const base =
+        cliente.nome && cliente.email
+            ? `${cliente.nome} (${cliente.email})`
+            : cliente.email || cliente.nome || '';
+
+    if (cliente.telefone) {
+        return `${base} - ${cliente.telefone}`;
+    }
+
+    return base;
+}
+
+function preencherClienteLogado(clienteInfoInput) {
+    if (!clienteInfoInput) return;
+    const cliente = obterClienteLogado();
+    if (!cliente) return;
+
+    if (!clienteInfoInput.value.trim()) {
+        clienteInfoInput.value = formatarClienteInfo(cliente);
+    }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('formAgendamento');
+    const clienteInfoInput = document.getElementById('clienteInfo');
     const mensagemEl = document.getElementById('mensagem');
 
     if (!form || !mensagemEl) return;
 
+    preencherClienteLogado(clienteInfoInput);
+
     form.addEventListener('submit', async function(event) {
         event.preventDefault();
+
+        const cliente = obterClienteLogado();
+        let clienteInfo = clienteInfoInput ? clienteInfoInput.value.trim() : '';
+
+        if (cliente && cliente.email && !clienteInfo.includes(cliente.email)) {
+            clienteInfo = formatarClienteInfo(cliente);
+            if (clienteInfoInput) {
+                clienteInfoInput.value = clienteInfo;
+            }
+        }
 
         const data = document.getElementById('data').value;
         const horario = document.getElementById('horario').value.trim();
 
         const agendamento = {
-            clienteInfo: document.getElementById('clienteInfo').value.trim(),
+            clienteInfo,
             servico: document.getElementById('servico').value.trim(),
             data: data,
             horario: horario,
@@ -59,7 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         try {
-            const response = await fetch('http://localhost:8080/api/agendamentos', {
+            const response = await fetch(API_AGENDAMENTOS, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -71,6 +124,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 mensagemEl.style.color = 'green';
                 mensagemEl.innerText = 'Agendamento realizado com sucesso!';
                 form.reset();
+                preencherClienteLogado(clienteInfoInput);
             } else {
                 const erroTexto = await response.text();
                 mensagemEl.style.color = 'red';

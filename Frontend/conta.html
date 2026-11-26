@@ -1,74 +1,74 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dom Jonnys — Conta do Cliente</title>
-</head>
-<body>
-  <main>
-    <h1>Dom Jonnys — Área do Cliente</h1>
-    <p id="status-sessao">Você não está logado no momento.</p>
+    <!DOCTYPE html>
+    <html lang="pt-BR">
+    <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dom Jonnys — Conta do Cliente</title>
+    </head>
+    <body>
+    <main>
+        <h1>Dom Jonnys — Área do Cliente</h1>
+        <p id="status-sessao">Você não está logado no momento.</p>
 
-    <section id="box-login">
-      <h2>Entrar</h2>
-      <form id="form-login" autocomplete="off">
-        <label>
-          E-mail
-          <input type="email" id="login-email" required />
-        </label>
-        <br />
-        <label>
-          Senha
-          <input type="password" id="login-senha" required />
-        </label>
-        <br />
-        <button type="submit">Entrar</button>
-      </form>
-    </section>
+        <section id="box-login">
+        <h2>Entrar</h2>
+        <form id="form-login" autocomplete="off">
+            <label>
+            E-mail
+            <input type="email" id="login-email" required />
+            </label>
+            <br />
+            <label>
+            Senha
+            <input type="password" id="login-senha" required />
+            </label>
+            <br />
+            <button type="submit">Entrar</button>
+        </form>
+        </section>
 
-    <hr />
+        <hr />
 
-    <section id="box-cadastro">
-      <h2>Criar conta</h2>
-      <form id="form-cadastro" autocomplete="off">
-        <label>
-          Nome completo
-          <input type="text" id="cad-nome" required />
-        </label>
-        <br />
-        <label>
-          Telefone
-          <input type="text" id="cad-telefone" required />
-        </label>
-        <br />
-        <label>
-          E-mail
-          <input type="email" id="cad-email" required />
-        </label>
-        <br />
-        <label>
-          Senha
-          <input type="password" id="cad-senha" required />
-        </label>
-        <br />
-        <button type="submit">Cadastrar</button>
-      </form>
-    </section>
+        <section id="box-cadastro">
+        <h2>Criar conta</h2>
+        <form id="form-cadastro" autocomplete="off">
+            <label>
+            Nome completo
+            <input type="text" id="cad-nome" required />
+            </label>
+            <br />
+            <label>
+            Telefone
+            <input type="text" id="cad-telefone" required />
+            </label>
+            <br />
+            <label>
+            E-mail
+            <input type="email" id="cad-email" required />
+            </label>
+            <br />
+            <label>
+            Senha
+            <input type="password" id="cad-senha" required />
+            </label>
+            <br />
+            <button type="submit">Cadastrar</button>
+        </form>
+        </section>
 
-    <hr />
+        <hr />
 
-    <section id="box-agendamentos" style="display: none;">
-      <h2>Meus agendamentos</h2>
-      <button type="button" id="btn-atualizar-agendamentos">Atualizar lista</button>
-      <div id="lista-agendamentos"></div>
-    </section>
+        <section id="box-agendamentos" style="display: none;">
+        <h2>Meus agendamentos</h2>
+        <button type="button" id="btn-atualizar-agendamentos">Atualizar lista</button>
+        <div id="lista-agendamentos"></div>
+        </section>
 
-    <p id="mensagem"></p>
-    <button type="button" id="btn-ir-agendamento">Ir para agendamento</button>
-    <button type="button" id="btn-sair" style="display: none;">Sair da conta</button>
-  </main>
+        <p id="mensagem"></p>
+        <button type="button" id="btn-ir-agendamento">Ir para agendamento</button>
+        <button type="button" id="btn-sair" style="display: none;">Sair da conta</button>
+    </main>
 
-  <script src="conta.js"></script>
-</body>
-</html>
+    <script src="conta.js"></script>
+    </body>
+    </html>
