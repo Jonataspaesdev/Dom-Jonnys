@@ -76,7 +76,14 @@ public class AgendamentoController {
                     .body("A barbearia funciona de segunda a sábado, das 09:00 às 19:00.");
         }
 
-        String horarioLimpo = agendamento.getHorario().trim();
+        int minuto = horarioSolicitado.getMinute();
+        if ((minuto != 0 && minuto != 30) || horarioSolicitado.getSecond() != 0) {
+            return ResponseEntity
+                    .status(HttpStatus.BAD_REQUEST)
+                    .body("Os agendamentos só podem ser feitos em intervalos de 30 em 30 minutos (ex: 09:00, 09:30).");
+        }
+
+        String horarioLimpo = String.format("%02d:%02d", horarioSolicitado.getHour(), minuto);
 
         if (agendamentoRepository.existsByDataAndHorario(agendamento.getData(), horarioLimpo)) {
             return ResponseEntity

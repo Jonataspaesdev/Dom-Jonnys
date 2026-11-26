@@ -59,6 +59,20 @@ function preencherClienteLogado(clienteInfoInput) {
     }
 }
 
+function horarioEmIntervalo30Min(horario) {
+    const match = /^(\d{2}):(\d{2})$/.exec(horario);
+    if (!match) return false;
+
+    const hora = Number(match[1]);
+    const minuto = Number(match[2]);
+
+    if (hora < 0 || hora > 23 || (minuto !== 0 && minuto !== 30)) {
+        return false;
+    }
+
+    return horario >= '09:00' && horario <= '19:00';
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('formAgendamento');
     const clienteInfoInput = document.getElementById('clienteInfo');
@@ -105,9 +119,9 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        if (horario < '09:00' || horario > '19:00') {
+        if (!horarioEmIntervalo30Min(horario)) {
             mensagemEl.style.color = 'red';
-            mensagemEl.innerText = 'A barbearia funciona de segunda a sábado, das 09:00 às 19:00.';
+            mensagemEl.innerText = 'Escolha um horário de 30 em 30 minutos, das 09:00 às 19:00.';
             return;
         }
 
