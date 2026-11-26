@@ -1,5 +1,6 @@
 package com.domjonnys.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 
 @Entity
@@ -19,9 +20,11 @@ public class Cliente {
     @Column(nullable = false, unique = true)
     private String email;
 
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Column(nullable = false)
     private String senha;
 
+    @Column(nullable = false)
     private String role = "ROLE_CLIENTE";
 
     public Cliente() {}
@@ -31,6 +34,7 @@ public class Cliente {
         this.telefone = telefone;
         this.email = email;
         this.senha = senha;
+        this.role = "ROLE_CLIENTE";
     }
 
     public Long getId() { return id; }
