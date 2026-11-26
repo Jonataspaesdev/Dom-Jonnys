@@ -1,0 +1,71 @@
+[33mcommit e54bad6d8c1830bb0dd41620094974e4259d96da[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m)[m
+Author: jonataspaesdev <jonataspaes.dev@gmail.com>
+Date:   Thu Nov 26 12:41:44 2026 -0300
+
+    Implementa cadastro e login de clientes com BCrypt e atualiza README
+
+[33mcommit 1456022cd670cd678c8fd29fe9ac0003d751f81d[m
+Author: jonataspaesdev <jonataspaes.dev@gmail.com>
+Date:   Thu Nov 26 12:37:01 2026 -0300
+
+    Implementa cadastro e login de clientes com senha criptografada BCrypt
+
+[33mcommit b98b59dd8a028730aec3bc51fd693ee727ac89c7[m
+Author: jonataspaesdev <jonataspaes.dev@gmail.com>
+Date:   Thu Nov 19 14:40:24 2026 -0300
+
+    Atualiza Readme.md com regras de funcionamento e validacoes
+
+[33mcommit 53d69828117a94ec168264543c34c9e632e023a3[m
+Author: jonataspaesdev <jonataspaes.dev@gmail.com>
+Date:   Thu Nov 19 14:39:25 2026 -0300
+
+    Bloqueia domingos, feriados e horarios fora de 09h-19h
+
+[33mcommit 7c4b1fb1037adec2b0aadd3e42e740814691303a[m
+Author: jonataspaesdev <jonataspaes.dev@gmail.com>
+Date:   Thu Nov 19 14:31:02 2026 -0300
+
+    Formata data no painel admin, bloqueia conflitos e atualiza Readme
+
+[33mcommit 7a7bb94d91e1dffda440935734a45235a3247c3f[m
+Author: jonataspaesdev <jonataspaes.dev@gmail.com>
+Date:   Thu Nov 19 13:27:51 2026 -0300
+
+    Atualiza documentacao e bloqueio de conflito de horario
+
+[33mcommit f33ed900766e88aca3436e9475e10f4da00db86d[m
+Author: jonataspaesdev <jonataspaes.dev@gmail.com>
+Date:   Thu Nov 19 12:52:47 2026 -0300
+
+    Bloqueia agendamentos duplicados na mesma data e horario
+
+[33mcommit 645eb4d72b0ef2a8fa54e44bf86d32c7fea89191[m
+Author: jonataspaesdev <jonataspaes.dev@gmail.com>
+Date:   Thu Nov 19 12:41:53 2026 -0300
+
+    Refina validacao de agendamento e fluxo completo no frontend
+
+[33mcommit c65d95ffdcbe517c669eee6a141b2aa97f1143f1[m
+Author: jonataspaesdev <jonataspaes.dev@gmail.com>
+Date:   Thu Nov 19 12:36:07 2026 -0300
+
+    Atualiza documentacao do projeto no Readme.md
+
+[33mcommit 52d1bbbfc25245dc319f34e22688d1bdca6efeed[m
+Author: jonataspaesdev <jonataspaes.dev@gmail.com>
+Date:   Thu Nov 19 12:30:52 2026 -0300
+
+    Corrige funcao cancelarAgendamento no admin.js e melhora feedback de erros
+
+[33mcommit 7fde311e3906fa00f96dc284f566d01edaba5f96[m
+Author: jonataspaesdev <jonataspaes.dev@gmail.com>
+Date:   Thu Nov 19 12:17:31 2026 -0300
+
+    Configura CORS e SecurityConfig para permitir requisicoes do frontend
+
+[33mcommit 746b15ee60f096f884c1cf4fc186b5df8bdbd791[m
+Author: jonataspaesdev <jonataspaes.dev@gmail.com>
+Date:   Wed Nov 18 14:46:13 2026 -0300
+
+    Primeira Versao do Projeto
