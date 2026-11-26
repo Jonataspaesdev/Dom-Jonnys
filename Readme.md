@@ -1,38 +1,49 @@
+
 # Dom Jonnys — Sistema de Agendamento para Barbearia
 
-Aplicação full-stack para agendamento de serviços de barbearia, autenticação de clientes, consulta de agendamentos do cliente e painel administrativo para o barbeiro.
+Aplicação web full-stack para agendamento de horários na barbearia **Dom Jonnys**, composta por backend em **Java / Spring Boot** com banco **H2** e frontend em **HTML, CSS e JavaScript**.
 
-## Tecnologias Utilizadas
+## Funcionalidades
 
-- **Backend:** Java, Spring Boot, Spring Security, Spring Data JPA, Apache Maven
-- **Banco de Dados:** H2 Database (em memória com H2 Console habilitado)
-- **Frontend:** HTML5, CSS3, JavaScript (Vanilla JS com `fetch` e `localStorage`)
+* **Área do Cliente (`Frontend/conta.html` e `Frontend/conta.js`):**
+  * Cadastro e login de clientes com persistência da sessão no navegador via `localStorage` (chave `domjonnys_cliente`).
+  * Consulta e atualização dos agendamentos do cliente (`GET http://localhost:8080/api/agendamentos/cliente?termo=...`) e acompanhamento do status (`PENDENTE` ou `CONFIRMADO`).
+* **Agendamento (`Frontend/agendamento.html` e `Frontend/js/agendamento.js`):**
+  * Preenchimento automático dos dados do cliente logado no formato padronizado `Nome (email) - Telefone` (quando disponível).
+  * Validação de campos obrigatórios, dias de atendimento (segunda a sábado, excluindo domingos e feriados cadastrados) e horário de funcionamento (das `09:00` às `19:00`).
+  * Envio do agendamento para `POST http://localhost:8080/api/agendamentos`.
+* **Painel do Barbeiro (`Frontend/admin.html` e `Frontend/js/admin.js`):**
+  * Listagem dos agendamentos em tabela com ordenação por data e horário e exibição de data no formato `DD/MM/AAAA`.
+  * Confirmação de agendamentos (`PUT http://localhost:8080/api/agendamentos/{id}/confirmar`) e cancelamento (`DELETE http://localhost:8080/api/agendamentos/{id}`).
+  * Bloqueio de duplo clique durante as requisições e mensagens de sucesso ou erro na tela.
 
-## Endpoints Principais
+## Detalhes de Sessão e Dados
 
-### Clientes (`/api/clientes`)
-- `POST /api/clientes/cadastrar` — Cadastra um novo cliente e retorna os dados da sessão.
-- `POST /api/clientes/login` — Autentica o cliente por e-mail e senha.
+* **Chave no `localStorage`:** `domjonnys_cliente` armazena os dados da sessão do cliente ativo no navegador.
+* **Formato de identificação (`clienteInfo`):** `Nome (email) - Telefone`, usado para manter consistência entre o cadastro/login, o formulário de agendamento e as consultas no banco.
 
-### Agendamentos (`/api/agendamentos`)
-- `GET /api/agendamentos` — Lista todos os agendamentos.
-- `GET /api/agendamentos/cliente?termo=...` — Filtra os agendamentos correspondentes ao termo informado (e-mail ou nome do cliente).
-- `POST /api/agendamentos` — Cria um novo agendamento validando dia da semana, feriados, horário de funcionamento (09:00 às 19:00) e conflito de data/horário.
-- `PUT /api/agendamentos/{id}/confirmar` — Altera o status do agendamento para `CONFIRMADO`.
-- `DELETE /api/agendamentos/{id}` — Remove/cancela um agendamento.
+## Endpoints da API (`http://localhost:8080`)
 
-## Páginas e Fluxos
+* `GET /api/agendamentos` — lista todos os agendamentos (utilizado no painel administrativo).
+* `POST /api/agendamentos` — cria um novo agendamento após validações de regra de negócio.
+* `GET /api/agendamentos/cliente?termo=...` — busca os agendamentos filtrados pelo termo do cliente.
+* `PUT /api/agendamentos/{id}/confirmar` — atualiza o status do agendamento para `CONFIRMADO`.
+* `DELETE /api/agendamentos/{id}` — cancela/remove o agendamento informado.
 
-- **`conta.html` / `conta.js`:** Cadastro, login, persistência da sessão em `localStorage` (`domjonnys_cliente`), logout e seção **Meus agendamentos** consultando `/api/agendamentos/cliente`.
-- **`agendamento.html`:** Criação de novos agendamentos consumindo `POST /api/agendamentos`.
-- **`admin.html`:** Painel do barbeiro para visualizar, confirmar e cancelar agendamentos.
+## Estrutura do Projeto
+
+* `Backend/`: aplicação Spring Boot (`com.domjonnys.DemoApplication`), controllers REST, regras de negócio, configuração CORS e banco H2.
+* `Frontend/`: páginas estáticas (`conta.html`, `agendamento.html`, `admin.html`) e scripts (`conta.js`, `js/agendamento.js`, `js/admin.js`).
 
 ## Como Executar Localmente
 
-1. Inicie o backend Spring Boot na raiz do projeto:
-   ```bash
-   ./mvnw spring-boot:run
+1. **Iniciar o backend:**
+   * Execute a aplicação Spring Boot na pasta `Backend` (porta `8080`).
+2. **Abrir o frontend:**
+   * Sirva a pasta `Frontend` (por exemplo, pelo Live Server em `http://127.0.0.1:5500/Frontend/conta.html`).
+3. **Testar o fluxo completo:**
+   * Entre ou cadastre um cliente em `conta.html`.
+   * Crie um agendamento em `agendamento.html` dentro do horário de funcionamento.
+   * Confira o registro em **Meus agendamentos** na `conta.html`.
+   * Confirme ou cancele em `admin.html` e confira a atualização na conta do cliente.
 
-    Acesse o H2 Console em http://localhost:8080/h2-console (JDBC URL: jdbc:h2:mem:domjonnysdb).
-
-    Abra as páginas do frontend via Live Server (ex.: http://127.0.0.1:5500/conta.html, agendamento.html e admin.html).
