@@ -14,6 +14,8 @@ Aplicação web full-stack para agendamento de horários na barbearia **Dom Jonn
   * Validação de campos obrigatórios, dias de atendimento (segunda a sábado, excluindo domingos e feriados cadastrados), horário de funcionamento (das `09:00` às `19:00`) e intervalos fixos de **30 em 30 minutos** (ex.: `09:00`, `09:30`, `10:00`).
   * Envio do agendamento para `POST http://localhost:8080/api/agendamentos`.
 * **Painel do Barbeiro (`Frontend/admin.html` e `Frontend/js/admin.js`):**
+  * Acesso protegido por PIN do barbeiro (com desbloqueio na sessão atual via `sessionStorage` e opção de bloquear novamente).
+  * Filtros por **data** e por **status** (`TODOS`, `PENDENTE`, `CONFIRMADO`), com botão para limpar filtros.
   * Listagem dos agendamentos em tabela com ordenação por data e horário e exibição de data no formato `DD/MM/AAAA`.
   * Confirmação de agendamentos (`PUT http://localhost:8080/api/agendamentos/{id}/confirmar`) e cancelamento (`DELETE http://localhost:8080/api/agendamentos/{id}`).
   * Bloqueio de duplo clique durante as requisições e mensagens de sucesso ou erro na tela.
@@ -27,6 +29,7 @@ Aplicação web full-stack para agendamento de horários na barbearia **Dom Jonn
 ## Detalhes de Sessão e Dados
 
 * **Chave no `localStorage`:** `domjonnys_cliente` armazena os dados da sessão do cliente ativo no navegador.
+* **Sessão do painel admin (`sessionStorage`):** `domjonnys_admin_unlocked` mantém o painel desbloqueado durante a sessão da aba após validar o PIN configurado.
 * **Formato de identificação (`clienteInfo`):** `Nome (email) - Telefone`, usado para manter consistência entre o cadastro/login, o formulário de agendamento e as consultas no banco.
 
 ## Endpoints da API (`http://localhost:8080`)
@@ -51,5 +54,5 @@ Aplicação web full-stack para agendamento de horários na barbearia **Dom Jonn
 3. **Testar o fluxo completo:**
    * Entre ou cadastre um cliente em `conta.html`.
    * Crie um agendamento em `agendamento.html` em uma data e horário livres (de 30 em 30 minutos, dentro do funcionamento) e confira que horários já ocupados aparecem bloqueados.
-   * Confira o registro em **Meus agendamentos** na `conta.html` e teste o cancelamento pelo cliente ou a confirmação/cancelamento em `admin.html`.
-
+   * Confira o registro em **Meus agendamentos** na `conta.html` e teste o cancelamento pelo cliente.
+   * Abra `admin.html`, informe o PIN do barbeiro, teste os filtros de data e status e confirme ou cancele agendamentos.
