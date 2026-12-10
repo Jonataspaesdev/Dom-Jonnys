@@ -201,13 +201,13 @@ function renderizarTabela() {
         const botaoCancelar = `<button type="button" class="btn-cancelar" ${ocupado ? 'disabled' : ''} onclick="cancelarAgendamento(${idNum})">${ocupado ? 'Aguarde...' : 'Cancelar'}</button>`;
 
         tr.innerHTML = `
-            <td>${escapeHtml(item.id)}</td>
-            <td>${escapeHtml(item.clienteInfo)}</td>
-            <td>${escapeHtml(item.servico)}</td>
-            <td>${escapeHtml(dataFormatada)}</td>
-            <td>${escapeHtml(item.horario)}</td>
-            <td><span class="${statusClass}">${escapeHtml(statusTexto)}</span></td>
-            <td>
+            <td data-label="ID">${escapeHtml(item.id)}</td>
+            <td data-label="Cliente / Contato">${escapeHtml(item.clienteInfo)}</td>
+            <td data-label="Serviço">${escapeHtml(item.servico)}</td>
+            <td data-label="Data">${escapeHtml(dataFormatada)}</td>
+            <td data-label="Horário">${escapeHtml(item.horario)}</td>
+            <td data-label="Status"><span class="${statusClass}">${escapeHtml(statusTexto)}</span></td>
+            <td data-label="Ações">
                 ${botaoConfirmar}
                 ${botaoCancelar}
             </td>

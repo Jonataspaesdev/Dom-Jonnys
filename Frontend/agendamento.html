@@ -1,76 +1,75 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dom Jonnys - Agendamento</title>
-    <style>
-        body { font-family: Arial, sans-serif; max-width: 500px; margin: 40px auto; padding: 20px; }
-        .form-group { margin-bottom: 15px; }
-        label { display: block; margin-bottom: 5px; font-weight: bold; }
-        input, select, button { width: 100%; padding: 10px; box-sizing: border-box; }
-        button { background-color: #111; color: #fff; border: none; cursor: pointer; margin-top: 10px; }
-        button:hover { background-color: #333; }
-        #info-sessao { margin-bottom: 15px; font-size: 0.95em; color: #444; }
-        #mensagem { margin-top: 15px; font-weight: bold; }
-    </style>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dom Jonnys — Agendamento</title>
+    <link rel="stylesheet" href="./css/estilo.css" />
 </head>
 <body>
-    <h2>Agendar Horário - Dom Jonnys</h2>
-    <p id="info-sessao"></p>
+    <nav class="nav-topo" aria-label="Navegação principal">
+        <a href="conta.html">Conta</a>
+        <a href="agendamento.html" class="ativo">Agendar</a>
+        <a href="admin.html">Admin</a>
+    </nav>
 
-    <form id="formAgendamento">
-        <div class="form-group">
-            <label for="clienteInfo">Seu Nome / Telefone:</label>
-            <input type="text" id="clienteInfo" required placeholder="Ex: João - (11) 99999-9999">
-        </div>
+    <main>
+        <h2>Agendar Horário — Dom Jonnys</h2>
+        <p id="info-sessao"></p>
 
-        <div class="form-group">
-            <label for="servico">Serviço:</label>
-            <select id="servico" required>
-                <option value="Corte de Cabelo">Corte de Cabelo</option>
-                <option value="Barba">Barba</option>
-                <option value="Corte + Barba">Combo Corte + Barba</option>
-            </select>
-        </div>
+        <form id="formAgendamento">
+            <div class="form-group">
+                <label for="clienteInfo">Seu Nome / Telefone:</label>
+                <input type="text" id="clienteInfo" required placeholder="Ex: João - (11) 99999-9999" />
+            </div>
 
-        <div class="form-group">
-            <label for="data">Data:</label>
-            <input type="date" id="data" required>
-        </div>
+            <div class="form-group">
+                <label for="servico">Serviço:</label>
+                <select id="servico" required>
+                    <option value="Corte de Cabelo">Corte de Cabelo</option>
+                    <option value="Barba">Barba</option>
+                    <option value="Corte + Barba">Combo Corte + Barba</option>
+                </select>
+            </div>
 
-        <div class="form-group">
-            <label for="horario">Horário (intervalos de 30 min):</label>
-            <select id="horario" required>
-                <option value="">Selecione um horário</option>
-                <option value="09:00">09:00</option>
-                <option value="09:30">09:30</option>
-                <option value="10:00">10:00</option>
-                <option value="10:30">10:30</option>
-                <option value="11:00">11:00</option>
-                <option value="11:30">11:30</option>
-                <option value="12:00">12:00</option>
-                <option value="12:30">12:30</option>
-                <option value="13:00">13:00</option>
-                <option value="13:30">13:30</option>
-                <option value="14:00">14:00</option>
-                <option value="14:30">14:30</option>
-                <option value="15:00">15:00</option>
-                <option value="15:30">15:30</option>
-                <option value="16:00">16:00</option>
-                <option value="16:30">16:30</option>
-                <option value="17:00">17:00</option>
-                <option value="17:30">17:30</option>
-                <option value="18:00">18:00</option>
-                <option value="18:30">18:30</option>
-                <option value="19:00">19:00</option>
-            </select>
-        </div>
+            <div class="form-group">
+                <label for="data">Data:</label>
+                <input type="date" id="data" required />
+            </div>
 
-        <button type="submit">Confirmar Agendamento</button>
-    </form>
+            <div class="form-group">
+                <label for="horario">Horário (intervalos de 30 min):</label>
+                <select id="horario" required>
+                    <option value="">Selecione um horário</option>
+                    <option value="09:00">09:00</option>
+                    <option value="09:30">09:30</option>
+                    <option value="10:00">10:00</option>
+                    <option value="10:30">10:30</option>
+                    <option value="11:00">11:00</option>
+                    <option value="11:30">11:30</option>
+                    <option value="12:00">12:00</option>
+                    <option value="12:30">12:30</option>
+                    <option value="13:00">13:00</option>
+                    <option value="13:30">13:30</option>
+                    <option value="14:00">14:00</option>
+                    <option value="14:30">14:30</option>
+                    <option value="15:00">15:00</option>
+                    <option value="15:30">15:30</option>
+                    <option value="16:00">16:00</option>
+                    <option value="16:30">16:30</option>
+                    <option value="17:00">17:00</option>
+                    <option value="17:30">17:30</option>
+                    <option value="18:00">18:00</option>
+                    <option value="18:30">18:30</option>
+                    <option value="19:00">19:00</option>
+                </select>
+            </div>
 
-    <div id="mensagem"></div>
+            <button type="submit">Confirmar Agendamento</button>
+        </form>
+
+        <div id="mensagem"></div>
+    </main>
 
     <script src="./js/agendamento.js"></script>
 </body>
