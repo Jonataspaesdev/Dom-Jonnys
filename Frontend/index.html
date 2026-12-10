@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dom Jonnys — Barbearia & Agendamento</title>
+    <style>
+        :root {
+            --bg: #0f1115;
+            --surface: #171a21;
+            --surface-2: #1f2430;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --accent: #d97706;
+            --accent-hover: #f59e0b;
+            --accent-text: #0f1115;
+            --border: rgba(255, 255, 255, 0.11);
+            --border-gold: rgba(245, 158, 11, 0.35);
+            --radius: 14px;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        html {
+            font-size: 16px;
+            scroll-behavior: smooth;
+        }
+
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            line-height: 1.55;
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 0 18px;
+        }
+
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            background: rgba(15, 17, 21, 0.92);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .nav-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            min-height: 68px;
+            padding: 8px 0;
+        }
+
+        .brand {
+            font-size: 1.15rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            color: var(--accent-hover);
+            white-space: nowrap;
+        }
+
+        .nav-links {
+            display: none;
+            gap: 24px;
+            color: var(--muted);
+            font-size: 0.95rem;
+            font-weight: 500;
+        }
+
+        .nav-links a:hover {
+            color: var(--text);
+        }
+
+        .nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 44px;
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+        }
+
+        .btn-primary {
+            background-color: var(--accent);
+            color: var(--accent-text);
+        }
+
+        .btn-primary:hover {
+            background-color: var(--accent-hover);
+        }
+
+        .btn-ghost {
+            background-color: transparent;
+            border-color: var(--border);
+            color: var(--text);
+        }
+
+        .btn-ghost:hover {
+            background-color: var(--surface-2);
+            border-color: rgba(255, 255, 255, 0.22);
+        }
+
+        .hero {
+            padding: 44px 0 36px;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 24px;
+            align-items: center;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: rgba(217, 119, 6, 0.16);
+            border: 1px solid var(--border-gold);
+            color: var(--accent-hover);
+            font-size: 0.85rem;
+            font-weight: 700;
+            margin-bottom: 14px;
+        }
+
+        h1 {
+            margin: 0 0 14px;
+            font-size: clamp(1.95rem, 5vw, 3.15rem);
+            line-height: 1.12;
+            letter-spacing: -0.02em;
+        }
+
+        .hero-texto {
+            margin: 0 0 18px;
+            color: var(--muted);
+            font-size: 1.05rem;
+            max-width: 56ch;
+        }
+
+        .sessao-status {
+            margin: 0 0 22px;
+            font-size: 0.92rem;
+            color: var(--accent-hover);
+            font-weight: 600;
+        }
+
+        .hero-cta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .hero-cta .btn {
+            flex: 1 1 180px;
+        }
+
+        .hero-card {
+            background: linear-gradient(160deg, var(--surface-2), var(--surface));
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 22px;
+            display: grid;
+            gap: 14px;
+        }
+
+        .hero-stat {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .hero-stat:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .hero-stat span {
+            color: var(--muted);
+            font-size: 0.92rem;
+        }
+
+        .hero-stat strong {
+            font-size: 1rem;
+            text-align: right;
+        }
+
+        section.bloco {
+            padding: 40px 0;
+            border-top: 1px solid var(--border);
+        }
+
+        .bloco-header {
+            margin-bottom: 22px;
+        }
+
+        .bloco-header h2 {
+            margin: 0 0 6px;
+            font-size: 1.6rem;
+        }
+
+        .bloco-header p {
+            margin: 0;
+            color: var(--muted);
+        }
+
+        .grid-cards {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+        }
+
+        .card {
+            background-color: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .card h3 {
+            margin: 0 0 6px;
+            font-size: 1.15rem;
+        }
+
+        .card p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 0.95rem;
+        }
+
+        .tag-profissional {
+            display: inline-block;
+            margin-bottom: 8px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--accent-hover);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        footer {
+            border-top: 1px solid var(--border);
+            padding: 26px 0 36px;
+            margin-top: 24px;
+            color: var(--muted);
+            font-size: 0.92rem;
+        }
+
+        .footer-inner {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .footer-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .footer-links a:hover {
+            color: var(--text);
+        }
+
+        @media (min-width: 768px) {
+            .nav-links {
+                display: flex;
+            }
+
+            .hero {
+                grid-template-columns: 1.25fr 0.85fr;
+                padding: 68px 0 52px;
+                gap: 32px;
+            }
+
+            .hero-cta .btn {
+                flex: 0 0 auto;
+            }
+
+            .grid-cards {
+                grid-template-columns: repeat(3, 1fr);
+            }
+
+            .footer-inner {
+                flex-direction: row;
+                justify-content: space-between;
+                align-items: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container nav-inner">
+            <a href="index.html" class="brand">DOM JONNYS</a>
+            <nav class="nav-links" aria-label="Navegação da página inicial">
+                <a href="#servicos">Serviços</a>
+                <a href="#profissionais">Profissionais</a>
+                <a href="#horarios">Funcionamento</a>
+            </nav>
+            <div class="nav-actions">
+                <a href="conta.html" class="btn btn-ghost" id="linkContaTopo">Minha Conta</a>
+                <a href="agendamento.html" class="btn btn-primary">Agendar</a>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section class="hero container">
+            <div>
+                <span class="badge">Agendamento online rápido</span>
+                <h1>Seu visual em dia, sem espera e no seu horário.</h1>
+                <p class="hero-texto">
+                    Escolha o profissional, selecione o serviço e reserve horários de 30 em 30 minutos com
+                    consulta de disponibilidade em tempo real e gerenciamento direto na sua conta.
+                </p>
+                <p class="sessao-status" id="statusSessaoHome"></p>
+                <div class="hero-cta">
+                    <a href="agendamento.html" class="btn btn-primary">Agendar horário</a>
+                    <a href="conta.html" class="btn btn-ghost">Acessar minha conta</a>
+                </div>
+            </div>
+
+            <aside class="hero-card" id="horarios" aria-label="Regras de atendimento">
+                <div class="hero-stat">
+                    <span>Dias de atendimento</span>
+                    <strong>Segunda a Sábado</strong>
+                </div>
+                <div class="hero-stat">
+                    <span>Horário</span>
+                    <strong>09:00 às 19:00</strong>
+                </div>
+                <div class="hero-stat">
+                    <span>Intervalos</span>
+                    <strong>A cada 30 minutos</strong>
+                </div>
+                <div class="hero-stat">
+                    <span>Domingos e feriados</span>
+                    <strong>Fechado</strong>
+                </div>
+            </aside>
+        </section>
+
+        <section class="bloco container" id="servicos">
+            <div class="bloco-header">
+                <h2>Serviços</h2>
+                <p>Escolha o atendimento e vá direto para a reserva do horário.</p>
+            </div>
+            <div class="grid-cards">
+                <article class="card">
+                    <div>
+                        <span class="tag-profissional">Cabelo</span>
+                        <h3>Corte de Cabelo</h3>
+                        <p>Corte social, degradê ou alinhamento com acabamento limpo e preciso.</p>
+                    </div>
+                    <a href="agendamento.html?servico=Corte%20de%20Cabelo" class="btn btn-ghost">Agendar corte</a>
+                </article>
+
+                <article class="card">
+                    <div>
+                        <span class="tag-profissional">Barba</span>
+                        <h3>Barba</h3>
+                        <p>Modelagem, alinhamento e finalização para manter o visual impecável.</p>
+                    </div>
+                    <a href="agendamento.html?servico=Barba" class="btn btn-ghost">Agendar barba</a>
+                </article>
+
+                <article class="card">
+                    <div>
+                        <span class="tag-profissional">Combo</span>
+                        <h3>Combo Corte + Barba</h3>
+                        <p>Atendimento completo reunindo cabelo e barba no mesmo agendamento.</p>
+                    </div>
+                    <a href="agendamento.html?servico=Combo%20Corte%20%2B%20Barba" class="btn btn-primary">Agendar combo</a>
+                </article>
+            </div>
+        </section>
+
+        <section class="bloco container" id="profissionais">
+            <div class="bloco-header">
+                <h2>Profissionais</h2>
+                <p>Cada profissional possui agenda própria, sem bloquear a disponibilidade dos demais.</p>
+            </div>
+            <div class="grid-cards" id="cardsProfissionais">
+                <article class="card">
+                    <div>
+                        <span class="tag-profissional">Equipe</span>
+                        <h3>Agenda Individual por Profissional</h3>
+                        <p>Selecione o profissional de sua preferência na tela de agendamento.</p>
+                    </div>
+                    <a href="agendamento.html" class="btn btn-primary">Ver horários</a>
+                </article>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="container footer-inner">
+            <span>Dom Jonnys — Sistema de Agendamento</span>
+            <div class="footer-links">
+                <a href="conta.html">Conta</a>
+                <a href="agendamento.html">Agendamento</a>
+                <a href="admin.html">Painel Admin</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        (function atualizarEstadoClienteHome() {
+            const statusEl = document.getElementById('statusSessaoHome');
+            const linkConta = document.getElementById('linkContaTopo');
+            if (!statusEl) return;
+
+            try {
+                const raw = localStorage.getItem('domjonnys_cliente');
+                if (!raw) return;
+                const cliente = JSON.parse(raw);
+                if (cliente && (cliente.nome || cliente.email)) {
+                    const nomeExibicao = cliente.nome || cliente.email;
+                    statusEl.textContent = `Sessão ativa: ${nomeExibicao} — acesse Minha Conta para ver seus agendamentos.`;
+                    if (linkConta) {
+                        linkConta.textContent = nomeExibicao.split(' ')[0];
+                    }
+                }
+            } catch {
+                // Ignora erro de JSON inválido no localStorage
+            }
+        })();
+
+        (async function carregarProfissionaisAtivosHome() {
+            const container = document.getElementById('cardsProfissionais');
+            if (!container) return;
+
+            try {
+                const resp = await fetch('http://localhost:8080/api/profissionais?apenasAtivos=true');
+                if (!resp.ok) return;
+                const lista = await resp.json();
+                if (!Array.isArray(lista) || lista.length === 0) return;
+
+                container.innerHTML = '';
+                lista.forEach((prof) => {
+                    const card = document.createElement('article');
+                    card.className = 'card';
+
+                    const blocoInfo = document.createElement('div');
+
+                    const tag = document.createElement('span');
+                    tag.className = 'tag-profissional';
+                    tag.textContent = 'Profissional ativo';
+
+                    const titulo = document.createElement('h3');
+                    titulo.textContent = prof.nome || 'Profissional';
+
+                    const desc = document.createElement('p');
+                    desc.textContent = prof.especialidade
+                        ? `Especialidade: ${prof.especialidade}`
+                        : 'Disponível para agendamento online.';
+
+                    const link = document.createElement('a');
+                    link.href = 'agendamento.html';
+                    link.className = 'btn btn-ghost';
+                    link.textContent = 'Agendar com este profissional';
+
+                    blocoInfo.appendChild(tag);
+                    blocoInfo.appendChild(titulo);
+                    blocoInfo.appendChild(desc);
+                    card.appendChild(blocoInfo);
+                    card.appendChild(link);
+                    container.appendChild(card);
+                });
+            } catch {
+                // Mantém o card informativo padrão se o backend estiver offline
+            }
+        })();
+    </script>
+</body>
+</html>

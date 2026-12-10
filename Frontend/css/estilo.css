@@ -1,447 +1,334 @@
 :root {
-    --bg-pagina: #f8fafc;
-    --bg-card: #ffffff;
-    --bg-suave: #f1f5f9;
-    --texto-principal: #0f172a;
-    --texto-secundario: #475569;
-    --borda: #cbd5e1;
-    --borda-suave: #e2e8f0;
-    --primaria: #111827;
-    --primaria-hover: #1f2937;
-    --destaque: #b45309;
-    --sucesso: #15803d;
-    --sucesso-bg: #dcfce7;
-    --erro: #b91c1c;
-    --erro-bg: #fee2e2;
-    --pendente-bg: #fef3c7;
-    --raio: 12px;
-    --sombra: 0 6px 20px rgba(15, 23, 42, 0.06);
+    --bg: #0f1115;
+    --surface: #171a21;
+    --surface-2: #1f2430;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #d97706;
+    --accent-hover: #f59e0b;
+    --accent-text: #0f1115;
+    --border: rgba(255, 255, 255, 0.11);
+    --border-gold: rgba(245, 158, 11, 0.35);
+    --success-bg: rgba(22, 163, 74, 0.16);
+    --success-text: #4ade80;
+    --danger-bg: rgba(220, 38, 38, 0.16);
+    --danger-text: #f87171;
+    --radius: 12px;
 }
 
 * {
     box-sizing: border-box;
 }
 
+html {
+    font-size: 16px;
+}
+
 body {
     margin: 0;
-    padding: 14px 12px 36px;
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-    font-size: 16px;
+    padding: 0 0 48px;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
     line-height: 1.5;
-    color: var(--texto-principal);
-    background-color: var(--bg-pagina);
 }
 
+/* Barra de navegação superior */
 .nav-topo {
-    width: 100%;
-    max-width: 560px;
-    margin: 0 auto 12px;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-}
-
-.nav-topo-admin {
-    max-width: 980px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: rgba(15, 17, 21, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
 }
 
 .nav-topo a {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     min-height: 44px;
-    padding: 8px 10px;
-    text-decoration: none;
-    font-size: 0.95rem;
-    font-weight: 600;
-    color: var(--texto-principal);
-    background-color: var(--bg-card);
-    border: 1px solid var(--borda-suave);
+    padding: 8px 16px;
     border-radius: 10px;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
-    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.95rem;
+    border: 1px solid transparent;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
 .nav-topo a:hover {
-    background-color: var(--bg-suave);
-    border-color: var(--borda);
+    color: var(--text);
+    background: var(--surface-2);
+    border-color: var(--border);
 }
 
 .nav-topo a.ativo {
-    background-color: var(--primaria);
-    border-color: var(--primaria);
-    color: #ffffff;
+    background: var(--accent);
+    color: var(--accent-text);
+    border-color: var(--accent);
 }
 
+/* Container principal */
 main {
     width: 100%;
-    max-width: 560px;
-    margin: 0 auto;
-    background-color: var(--bg-card);
-    border: 1px solid var(--borda-suave);
-    border-radius: var(--raio);
-    padding: 18px 14px;
-    box-shadow: var(--sombra);
+    max-width: 1040px;
+    margin: 24px auto 0;
+    padding: 0 16px;
 }
 
-.container-admin {
-    max-width: 980px;
-}
-
-h1, h2 {
+h1, h2, h3 {
     margin-top: 0;
-    line-height: 1.25;
-    color: var(--texto-principal);
-}
-
-h1 {
-    font-size: 1.45rem;
-    margin-bottom: 8px;
+    color: var(--text);
+    letter-spacing: -0.015em;
 }
 
 h2 {
-    font-size: 1.2rem;
-    margin-bottom: 14px;
-    padding-bottom: 8px;
-    border-bottom: 2px solid var(--borda-suave);
+    font-size: 1.55rem;
+    margin-bottom: 12px;
 }
 
 p {
-    margin-top: 0;
-    color: var(--texto-secundario);
+    color: var(--muted);
 }
 
-hr {
-    border: 0;
-    border-top: 1px solid var(--borda-suave);
-    margin: 22px 0;
-}
-
-section {
-    margin-bottom: 14px;
-}
-
+/* Formulários e controles (mobile-first, 16px evita zoom no iOS/Android) */
 .form-group {
-    margin-bottom: 16px;
-}
-
-form label,
-.form-group label {
-    display: block;
-    font-weight: 600;
-    font-size: 1rem;
-    color: var(--texto-principal);
-    margin-bottom: 6px;
-}
-
-form > label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
     margin-bottom: 14px;
 }
 
-form > label > input,
-form > label > select {
-    margin-top: 6px;
+label {
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--text);
 }
 
-input,
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="tel"],
+input[type="date"],
 select {
     width: 100%;
-    min-height: 46px;
+    min-height: 44px;
     padding: 10px 12px;
     font-size: 16px;
-    font-family: inherit;
-    color: var(--texto-principal);
-    background-color: var(--bg-card);
-    border: 1.5px solid var(--borda);
-    border-radius: 8px;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 input:focus,
 select:focus {
-    outline: none;
-    border-color: var(--primaria);
-    box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.14);
+    border-color: var(--accent-hover);
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
 }
 
-input:disabled,
-select:disabled,
-option:disabled {
-    background-color: var(--bg-suave);
-    color: #94a3b8;
-}
-
-button,
-.btn-refresh {
+button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 46px;
+    min-height: 44px;
     padding: 10px 16px;
     font-size: 16px;
     font-weight: 600;
-    font-family: inherit;
-    color: #ffffff;
-    background-color: var(--primaria);
-    border: none;
-    border-radius: 8px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: var(--accent);
+    color: var(--accent-text);
     cursor: pointer;
-    transition: background-color 0.15s ease, transform 0.08s ease;
+    transition: background-color 0.2s ease, opacity 0.2s ease, border-color 0.2s ease;
 }
 
-button:hover:not(:disabled),
-.btn-refresh:hover:not(:disabled) {
-    background-color: var(--primaria-hover);
+button:hover:not(:disabled) {
+    background: var(--accent-hover);
 }
 
-button:active:not(:disabled),
-.btn-refresh:active:not(:disabled) {
-    transform: translateY(1px);
-}
-
-button:disabled,
-.btn-refresh:disabled {
-    opacity: 0.6;
+button:disabled {
+    opacity: 0.55;
     cursor: not-allowed;
 }
 
-form button[type="submit"],
-#btn-ir-agendamento,
-#btn-atualizar-agendamentos,
-.btn-refresh {
-    width: 100%;
+.btn-confirmar {
+    background: #16a34a;
+    color: #ffffff;
 }
 
-form button[type="submit"],
-#btn-ir-agendamento {
-    margin-top: 8px;
+.btn-confirmar:hover:not(:disabled) {
+    background: #22c55e;
 }
 
-#btn-sair {
-    width: 100%;
-    margin-top: 10px;
-    background-color: #334155;
+.btn-cancelar {
+    background: transparent;
+    color: var(--danger-text);
+    border-color: rgba(248, 113, 113, 0.4);
 }
 
-#btn-sair:hover:not(:disabled) {
-    background-color: #1e293b;
+.btn-cancelar:hover:not(:disabled) {
+    background: var(--danger-bg);
 }
 
-#btn-atualizar-agendamentos,
-.btn-refresh {
-    margin-bottom: 14px;
-}
-
-#lista-agendamentos > div {
-    background-color: var(--bg-suave) !important;
-    border: 1px solid var(--borda-suave) !important;
-    border-radius: 10px !important;
-    padding: 14px !important;
-    margin: 12px 0 !important;
-    color: var(--texto-principal);
-}
-
-.btn-cancelar-agendamento {
-    width: 100%;
-    background-color: var(--erro) !important;
-    min-height: 44px;
-    padding: 8px 14px;
-    font-size: 0.95rem;
-}
-
-.btn-cancelar-agendamento:hover:not(:disabled) {
-    background-color: #991b1b !important;
-}
-
-#mensagem,
-#mensagemAdmin {
-    margin-top: 14px;
-    font-weight: 600;
-    border-radius: 8px;
-}
-
-#mensagem:not(:empty),
-#mensagemAdmin:not(:empty) {
-    padding: 12px;
-    background-color: var(--bg-suave);
-    border: 1px solid var(--borda-suave);
+/* Blocos e painéis do Admin */
+#painelPinAdmin,
+#painelProfissionaisAdmin,
+#filtrosAdmin {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin: 14px 0;
 }
 
 #painelPinAdmin {
-    background-color: var(--bg-suave) !important;
-    border: 1px solid var(--borda-suave) !important;
-    border-radius: 10px !important;
-    padding: 14px !important;
-    margin: 14px 0 !important;
     display: flex;
     flex-direction: column;
-    align-items: stretch;
     gap: 10px;
-}
-
-#painelPinAdmin input,
-#painelPinAdmin button {
-    width: 100%;
-    min-width: 0;
-    margin: 0 !important;
 }
 
 #filtrosAdmin {
-    background-color: var(--bg-suave);
-    border: 1px solid var(--borda-suave);
-    border-radius: 10px;
-    padding: 12px 14px;
-    margin: 14px 0 !important;
     display: flex;
     flex-direction: column;
-    align-items: stretch;
     gap: 10px;
 }
 
-#filtrosAdmin label {
-    margin: 0;
-    font-weight: 600;
-}
-
-#filtrosAdmin input,
-#filtrosAdmin select,
-#filtrosAdmin button {
-    width: 100%;
-    min-width: 0;
-}
-
-.tabela-wrapper {
-    width: 100%;
-    margin-top: 14px;
-}
-
-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 0 !important;
-    background: transparent;
-    box-shadow: none !important;
-}
-
-thead {
-    display: none;
-}
-
-tbody tr {
-    display: block;
-    background-color: var(--bg-suave);
-    border: 1px solid var(--borda-suave);
-    border-radius: 10px;
-    padding: 12px 14px;
-    margin-bottom: 12px;
-}
-
-tbody td {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding: 7px 0;
-    border-bottom: 1px solid var(--borda-suave);
-    text-align: right;
-    font-size: 0.95rem;
-}
-
-tbody td::before {
-    content: attr(data-label);
-    font-weight: 700;
-    color: var(--texto-secundario);
-    text-align: left;
-    flex-shrink: 0;
-}
-
-tbody td:last-child {
-    border-bottom: none;
-    padding-top: 12px;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-}
-
-tbody td:last-child::before {
-    display: none;
-}
-
-.status-pendente,
+/* Badges de status */
 .status-confirmado {
     display: inline-block;
     padding: 4px 10px;
     border-radius: 999px;
     font-size: 0.85rem;
     font-weight: 700;
-    white-space: nowrap;
+    background: var(--success-bg);
+    color: var(--success-text);
+    border: 1px solid rgba(74, 222, 128, 0.3);
 }
 
 .status-pendente {
-    background-color: var(--pendente-bg);
-    color: var(--destaque) !important;
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    background: rgba(245, 158, 11, 0.16);
+    color: var(--accent-hover);
+    border: 1px solid var(--border-gold);
 }
 
-.status-confirmado {
-    background-color: var(--sucesso-bg);
-    color: var(--sucesso) !important;
+/* Cards de agendamentos do cliente (#lista-agendamentos) */
+#lista-agendamentos > div {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin-bottom: 12px;
 }
 
-.btn-confirmar,
-.btn-cancelar {
-    min-height: 40px;
-    padding: 8px 14px !important;
-    font-size: 0.92rem !important;
-    border-radius: 8px !important;
-    flex: 1 1 120px;
+/* Tabela e cards responsivos no Admin */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
 }
 
-.btn-confirmar {
-    background-color: var(--sucesso) !important;
-    color: #ffffff !important;
-    margin-right: 8px !important;
+th, td {
+    padding: 12px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
 }
 
-.btn-confirmar:hover:not(:disabled) {
-    background-color: #166534 !important;
+th {
+    background: var(--surface-2);
+    color: var(--accent-hover);
+    font-size: 0.9rem;
+    font-weight: 700;
 }
 
-.btn-cancelar {
-    background-color: var(--erro) !important;
-    color: #ffffff !important;
+td {
+    color: var(--text);
+    font-size: 0.95rem;
 }
 
-.btn-cancelar:hover:not(:disabled) {
-    background-color: #991b1b !important;
+tr:last-child td {
+    border-bottom: none;
 }
 
+/* Mobile-first: transforma linhas da tabela em cards em telas até 640px */
+@media (max-width: 640px) {
+    table,
+    thead,
+    tbody,
+    th,
+    tr,
+    td {
+        display: block;
+        width: 100%;
+    }
+
+    thead {
+        display: none;
+    }
+
+    table {
+        background: transparent;
+        border: none;
+    }
+
+    tr {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 12px 14px;
+        margin-bottom: 12px;
+    }
+
+    td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        text-align: right;
+    }
+
+    td:last-child {
+        border-bottom: none;
+        padding-top: 12px;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+    }
+
+    td::before {
+        content: attr(data-label);
+        font-weight: 700;
+        color: var(--muted);
+        text-align: left;
+        flex-shrink: 0;
+    }
+}
+
+/* Ajustes para telas maiores (tablet e desktop) */
 @media (min-width: 641px) {
-    body {
-        padding: 24px 16px 44px;
-    }
-
     main {
-        padding: 24px;
-    }
-
-    h1 {
-        font-size: 1.65rem;
-    }
-
-    form button[type="submit"],
-    #btn-ir-agendamento,
-    #btn-sair,
-    .btn-cancelar-agendamento {
-        width: auto;
-    }
-
-    form button[type="submit"],
-    #btn-ir-agendamento {
-        min-width: 200px;
-    }
-
-    #btn-atualizar-agendamentos,
-    .btn-refresh {
-        width: auto;
+        padding: 0 24px;
     }
 
     #painelPinAdmin {
@@ -450,92 +337,18 @@ tbody td:last-child::before {
     }
 
     #painelPinAdmin input {
-        width: auto;
-        min-width: 170px;
-        flex: 0 1 200px;
-    }
-
-    #painelPinAdmin button {
-        width: auto;
+        max-width: 220px;
     }
 
     #filtrosAdmin {
         flex-direction: row;
-        align-items: center;
         flex-wrap: wrap;
+        align-items: center;
     }
 
-    #filtrosAdmin input,
     #filtrosAdmin select,
-    #filtrosAdmin button {
+    #filtrosAdmin input[type="date"] {
         width: auto;
-        min-width: 150px;
-    }
-
-    .tabela-wrapper {
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        border: 1px solid var(--borda-suave);
-        border-radius: 10px;
-        background-color: var(--bg-card);
-    }
-
-    table {
-        min-width: 680px;
-        background: var(--bg-card);
-    }
-
-    thead {
-        display: table-header-group;
-    }
-
-    tbody tr {
-        display: table-row;
-        background-color: transparent;
-        border: none;
-        border-radius: 0;
-        padding: 0;
-        margin-bottom: 0;
-    }
-
-    tbody tr:hover {
-        background-color: #f8fafc !important;
-    }
-
-    tbody td {
-        display: table-cell;
-        padding: 12px 14px;
-        border-bottom: 1px solid var(--borda-suave);
-        text-align: left;
-        vertical-align: middle;
-    }
-
-    tbody td::before {
-        display: none;
-    }
-
-    tbody td:last-child {
-        padding-top: 12px;
-        justify-content: flex-start;
-        flex-wrap: nowrap;
-    }
-
-    tbody tr:last-child td {
-        border-bottom: none;
-    }
-
-    th {
-        padding: 12px 14px;
-        text-align: left;
-        background-color: var(--primaria) !important;
-        color: #ffffff !important;
-        font-size: 0.92rem;
-        letter-spacing: 0.02em;
-        white-space: nowrap;
-    }
-
-    .btn-confirmar,
-    .btn-cancelar {
-        flex: 0 0 auto;
+        min-width: 160px;
     }
 }
