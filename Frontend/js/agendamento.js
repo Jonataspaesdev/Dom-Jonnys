@@ -1,6 +1,14 @@
 const API_AGENDAMENTOS = 'http://localhost:8080/api/agendamentos';
 const API_PROFISSIONAIS = 'http://localhost:8080/api/profissionais';
 const SESSION_KEY = 'domjonnys_cliente';
+const SERVICOS_KEY = 'domjonnys_servicos';
+
+const SERVICOS_PADRAO = [
+    { id: 'corte', nome: 'Corte de Cabelo', preco: 35, duracaoMin: 30, ativo: true },
+    { id: 'barba', nome: 'Barba', preco: 25, duracaoMin: 30, ativo: true },
+    { id: 'combo', nome: 'Corte + Barba', preco: 55, duracaoMin: 60, ativo: true },
+    { id: 'pezinho', nome: 'Acabamento / Pezinho', preco: 15, duracaoMin: 30, ativo: true }
+];
 
 const FERIADOS_BR = new Set([
     '2026-01-01',
@@ -70,6 +78,59 @@ function exibirInfoSessao() {
     } else if (infoEl) {
         infoEl.textContent = 'Você pode agendar diretamente ou entrar na sua conta em "Conta".';
     }
+}
+
+function obterServicosCadastrados() {
+    try {
+        const bruta = localStorage.getItem(SERVICOS_KEY);
+        if (!bruta) {
+            localStorage.setItem(SERVICOS_KEY, JSON.stringify(SERVICOS_PADRAO));
+            return SERVICOS_PADRAO;
+        }
+        const lista = JSON.parse(bruta);
+        return Array.isArray(lista) && lista.length > 0 ? lista : SERVICOS_PADRAO;
+    } catch {
+        return SERVICOS_PADRAO;
+    }
+}
+
+function adicionarServico(nome, preco = 0, duracaoMin = 30) {
+    const nomeLimpo = String(nome || '').trim();
+    if (!nomeLimpo) return null;
+
+    const lista = obterServicosCadastrados();
+    const novoServico = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        nome: nomeLimpo,
+        preco: Number(preco) || 0,
+        duracaoMin: Number(duracaoMin) || 30,
+        ativo: true
+    };
+
+    lista.push(novoServico);
+    localStorage.setItem(SERVICOS_KEY, JSON.stringify(lista));
+    carregarServicosNoSelect(nomeLimpo);
+    return novoServico;
+}
+
+function carregarServicosNoSelect(selecionarNome = '') {
+    const selectServico = document.getElementById('servico');
+    if (!selectServico) return;
+
+    const servicosAtivos = obterServicosCadastrados().filter((s) => s.ativo !== false);
+    selectServico.innerHTML = '<option value="">Selecione um serviço</option>';
+
+    servicosAtivos.forEach((srv) => {
+        const opt = document.createElement('option');
+        opt.value = srv.nome;
+        const precoFmt = Number(srv.preco || 0).toFixed(2).replace('.', ',');
+        const duracaoTxt = srv.duracaoMin ? ` • ${srv.duracaoMin} min` : '';
+        opt.textContent = `${srv.nome} — R$ ${precoFmt}${duracaoTxt}`;
+        if (selecionarNome && srv.nome === selecionarNome) {
+            opt.selected = true;
+        }
+        selectServico.appendChild(opt);
+    });
 }
 
 function mostrarMensagem(texto, erro = false) {
@@ -202,6 +263,7 @@ async function atualizarDisponibilidadeHorarios() {
 
 document.addEventListener('DOMContentLoaded', async () => {
     exibirInfoSessao();
+    carregarServicosNoSelect();
     await carregarProfissionaisAtivos();
 
     const selectProf = document.getElementById('profissional');

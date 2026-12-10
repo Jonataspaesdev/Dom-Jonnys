@@ -8,6 +8,7 @@
 </head>
 <body>
     <nav class="nav-topo" aria-label="Navegação principal">
+        <a href="index.html">Home</a>
         <a href="conta.html" class="ativo">Conta</a>
         <a href="agendamento.html">Agendar</a>
         <a href="admin.html">Admin</a>
@@ -66,8 +67,11 @@
         </section>
 
         <p id="mensagem"></p>
-        <button type="button" id="btn-ir-agendamento">Ir para agendamento</button>
-        <button type="button" id="btn-sair" style="display: none;">Sair da conta</button>
+
+        <div class="acoes-conta">
+            <button type="button" id="btn-ir-agendamento">Ir para agendamento</button>
+            <button type="button" id="btn-sair" style="display: none;">Sair da conta</button>
+        </div>
     </main>
 
     <script src="conta.js"></script>

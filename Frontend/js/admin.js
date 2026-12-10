@@ -2,6 +2,14 @@ const API_AGENDAMENTOS = 'http://localhost:8080/api/agendamentos';
 const API_PROFISSIONAIS = 'http://localhost:8080/api/profissionais';
 const PIN_ADMIN = '1234';
 const SESSION_PIN_KEY = 'domjonnys_admin_unlocked';
+const SERVICOS_ADMIN_KEY = 'domjonnys_servicos';
+
+const SERVICOS_ADMIN_PADRAO = [
+    { id: 'corte', nome: 'Corte de Cabelo', preco: 35, duracaoMin: 30, ativo: true },
+    { id: 'barba', nome: 'Barba', preco: 25, duracaoMin: 30, ativo: true },
+    { id: 'combo', nome: 'Corte + Barba', preco: 55, duracaoMin: 60, ativo: true },
+    { id: 'pezinho', nome: 'Acabamento / Pezinho', preco: 15, duracaoMin: 30, ativo: true }
+];
 
 const acoesEmAndamento = new Set();
 const acoesProfissionalEmAndamento = new Set();
@@ -64,6 +72,103 @@ function mostrarMensagemAdmin(texto, erro = false) {
     msgEl.style.color = erro ? '#dc2626' : '#16a34a';
 }
 
+function obterServicosAdmin() {
+    try {
+        const bruta = localStorage.getItem(SERVICOS_ADMIN_KEY);
+        if (!bruta) {
+            localStorage.setItem(SERVICOS_ADMIN_KEY, JSON.stringify(SERVICOS_ADMIN_PADRAO));
+            return [...SERVICOS_ADMIN_PADRAO];
+        }
+        const lista = JSON.parse(bruta);
+        return Array.isArray(lista) ? lista : [...SERVICOS_ADMIN_PADRAO];
+    } catch {
+        return [...SERVICOS_ADMIN_PADRAO];
+    }
+}
+
+function salvarServicosAdmin(lista) {
+    localStorage.setItem(SERVICOS_ADMIN_KEY, JSON.stringify(lista));
+}
+
+function renderizarServicosAdmin() {
+    const listaEl = document.getElementById('listaServicosAdmin');
+    if (!listaEl) return;
+
+    if (!estaDesbloqueado()) {
+        listaEl.innerHTML = '';
+        return;
+    }
+
+    const servicos = obterServicosAdmin();
+    if (servicos.length === 0) {
+        listaEl.innerHTML = '<p style="margin: 0; font-size: 0.95rem; color: #111827;">Nenhum serviço cadastrado ainda.</p>';
+        return;
+    }
+
+    listaEl.innerHTML = '';
+    servicos.forEach((srv) => {
+        const ativo = srv.ativo !== false;
+        const precoFmt = Number(srv.preco || 0).toFixed(2).replace('.', ',');
+        const duracao = Number(srv.duracaoMin || 30);
+
+        const card = document.createElement('div');
+        card.style.backgroundColor = '#ffffff';
+        card.style.color = '#111827';
+        card.style.border = '1px solid #cbd5e1';
+        card.style.borderRadius = '8px';
+        card.style.padding = '10px 12px';
+        card.style.display = 'flex';
+        card.style.flexWrap = 'wrap';
+        card.style.justifyContent = 'space-between';
+        card.style.alignItems = 'center';
+        card.style.gap = '10px';
+
+        const info = document.createElement('div');
+        info.style.color = '#111827';
+        const statusBadge = ativo
+            ? '<span class="status-confirmado">Ativo</span>'
+            : '<span class="status-pendente">Inativo</span>';
+        info.innerHTML = `<strong style="color: #111827;">${escapeHtml(srv.nome)}</strong> — R$ ${escapeHtml(precoFmt)} (${escapeHtml(duracao)} min) ${statusBadge}`;
+
+        const acoes = document.createElement('div');
+        acoes.style.display = 'flex';
+        acoes.style.gap = '8px';
+        acoes.style.flexWrap = 'wrap';
+
+        const btnStatus = document.createElement('button');
+        btnStatus.type = 'button';
+        btnStatus.textContent = ativo ? 'Desativar' : 'Ativar';
+        btnStatus.style.minHeight = '38px';
+        btnStatus.style.padding = '6px 12px';
+        btnStatus.style.fontSize = '0.9rem';
+        btnStatus.addEventListener('click', () => {
+            const atual = obterServicosAdmin().map((s) =>
+                String(s.id) === String(srv.id) ? { ...s, ativo: s.ativo === false } : s
+            );
+            salvarServicosAdmin(atual);
+            mostrarMensagemAdmin('Status do serviço atualizado.');
+            renderizarServicosAdmin();
+        });
+
+        const btnExcluir = document.createElement('button');
+        btnExcluir.type = 'button';
+        btnExcluir.className = 'btn-cancelar';
+        btnExcluir.textContent = 'Excluir';
+        btnExcluir.addEventListener('click', () => {
+            const filtrada = obterServicosAdmin().filter((s) => String(s.id) !== String(srv.id));
+            salvarServicosAdmin(filtrada);
+            mostrarMensagemAdmin('Serviço removido.');
+            renderizarServicosAdmin();
+        });
+
+        acoes.appendChild(btnStatus);
+        acoes.appendChild(btnExcluir);
+        card.appendChild(info);
+        card.appendChild(acoes);
+        listaEl.appendChild(card);
+    });
+}
+
 function montarControlesAdmin() {
     const tabelaPai = obterTabelaPai();
     if (!tabelaPai || !tabelaPai.parentNode) return;
@@ -90,6 +195,7 @@ function montarControlesAdmin() {
                 mostrarMensagemAdmin('Painel administrativo desbloqueado.');
                 atualizarVisibilidadePin();
                 carregarProfissionais();
+                renderizarServicosAdmin();
                 window.carregarAgendamentos();
             } else {
                 mostrarMensagemAdmin('PIN incorreto.', true);
@@ -109,6 +215,7 @@ function montarControlesAdmin() {
             mostrarMensagemAdmin('Painel bloqueado.');
             atualizarVisibilidadePin();
             renderizarProfissionais();
+            renderizarServicosAdmin();
             renderizarTabela();
         });
     }
@@ -117,15 +224,16 @@ function montarControlesAdmin() {
         const boxProf = document.createElement('section');
         boxProf.id = 'painelProfissionaisAdmin';
         boxProf.style.backgroundColor = '#f1f5f9';
+        boxProf.style.color = '#111827';
         boxProf.style.border = '1px solid #e2e8f0';
         boxProf.style.borderRadius = '10px';
         boxProf.style.padding = '14px';
         boxProf.style.margin = '14px 0';
         boxProf.innerHTML = `
-            <h3 style="margin: 0 0 10px; font-size: 1.05rem;">Profissionais</h3>
+            <h3 style="margin: 0 0 10px; font-size: 1.05rem; color: #111827;">Profissionais</h3>
             <form id="formProfissionalAdmin" autocomplete="off" style="display: flex; flex-direction: column; gap: 10px;">
-                <input type="text" id="nomeProfissional" placeholder="Nome do profissional (ex: Carlos)" required>
-                <input type="text" id="especialidadeProfissional" placeholder="Especialidade (ex: Corte, Barba, Estética)">
+                <input type="text" id="nomeProfissional" placeholder="Nome do profissional (ex: Carlos)" required style="background-color: #ffffff; color: #111827; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 6px;">
+                <input type="text" id="especialidadeProfissional" placeholder="Especialidade (ex: Corte, Barba, Estética)" style="background-color: #ffffff; color: #111827; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 6px;">
                 <button type="submit" id="btnSalvarProfissional">Cadastrar profissional</button>
             </form>
             <div id="listaProfissionaisAdmin" style="margin-top: 12px; display: flex; flex-direction: column; gap: 8px;"></div>
@@ -176,6 +284,62 @@ function montarControlesAdmin() {
                 salvandoProfissional = false;
                 if (btnSalvar) btnSalvar.disabled = false;
             }
+        });
+    }
+
+    if (!document.getElementById('painelServicosAdmin')) {
+        const boxSrv = document.createElement('section');
+        boxSrv.id = 'painelServicosAdmin';
+        boxSrv.style.backgroundColor = '#f1f5f9';
+        boxSrv.style.color = '#111827';
+        boxSrv.style.border = '1px solid #e2e8f0';
+        boxSrv.style.borderRadius = '10px';
+        boxSrv.style.padding = '14px';
+        boxSrv.style.margin = '14px 0';
+        boxSrv.innerHTML = `
+            <h3 style="margin: 0 0 10px; font-size: 1.05rem; color: #111827;">Serviços</h3>
+            <form id="formServicoAdmin" autocomplete="off" style="display: flex; flex-direction: column; gap: 10px;">
+                <input type="text" id="nomeServicoAdmin" placeholder="Nome do serviço (ex: Platinado / Luzes)" required style="background-color: #ffffff; color: #111827; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 6px;">
+                <input type="number" id="precoServicoAdmin" min="0" step="0.50" placeholder="Preço em R$ (ex: 80)" required style="background-color: #ffffff; color: #111827; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 6px;">
+                <input type="number" id="duracaoServicoAdmin" min="15" step="15" value="30" placeholder="Duração em min (ex: 30)" required style="background-color: #ffffff; color: #111827; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 6px;">
+                <button type="submit" id="btnSalvarServico">Adicionar serviço</button>
+            </form>
+            <div id="listaServicosAdmin" style="margin-top: 12px; display: flex; flex-direction: column; gap: 8px;"></div>
+        `;
+        tabelaPai.parentNode.insertBefore(boxSrv, tabelaPai);
+
+        const formSrv = document.getElementById('formServicoAdmin');
+        formSrv.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (!estaDesbloqueado()) return;
+
+            const nomeInput = document.getElementById('nomeServicoAdmin');
+            const precoInput = document.getElementById('precoServicoAdmin');
+            const duracaoInput = document.getElementById('duracaoServicoAdmin');
+
+            const nome = (nomeInput?.value || '').trim();
+            const preco = Number(precoInput?.value || 0);
+            const duracaoMin = Number(duracaoInput?.value || 30);
+
+            if (!nome) {
+                mostrarMensagemAdmin('Informe o nome do serviço.', true);
+                return;
+            }
+
+            const lista = obterServicosAdmin();
+            lista.push({
+                id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                nome,
+                preco: Number.isNaN(preco) ? 0 : preco,
+                duracaoMin: Number.isNaN(duracaoMin) ? 30 : duracaoMin,
+                ativo: true
+            });
+
+            salvarServicosAdmin(lista);
+            formSrv.reset();
+            if (duracaoInput) duracaoInput.value = '30';
+            mostrarMensagemAdmin('Serviço adicionado com sucesso!');
+            renderizarServicosAdmin();
         });
     }
 
@@ -234,12 +398,14 @@ function atualizarVisibilidadePin() {
     const btnDesbloquear = document.getElementById('btnDesbloquearPin');
     const btnBloquear = document.getElementById('btnBloquearPin');
     const boxProf = document.getElementById('painelProfissionaisAdmin');
+    const boxSrv = document.getElementById('painelServicosAdmin');
     const boxFiltros = document.getElementById('filtrosAdmin');
 
     if (inputPin) inputPin.style.display = desbloqueado ? 'none' : 'inline-block';
     if (btnDesbloquear) btnDesbloquear.style.display = desbloqueado ? 'none' : 'inline-block';
     if (btnBloquear) btnBloquear.style.display = desbloqueado ? 'inline-block' : 'none';
     if (boxProf) boxProf.style.display = desbloqueado ? 'block' : 'none';
+    if (boxSrv) boxSrv.style.display = desbloqueado ? 'block' : 'none';
     if (boxFiltros) boxFiltros.style.display = desbloqueado ? 'flex' : 'none';
 }
 
@@ -272,7 +438,7 @@ function renderizarProfissionais() {
     }
 
     if (todosProfissionaisCache.length === 0) {
-        listaEl.innerHTML = '<p style="margin: 0; font-size: 0.95rem;">Nenhum profissional cadastrado ainda.</p>';
+        listaEl.innerHTML = '<p style="margin: 0; font-size: 0.95rem; color: #111827;">Nenhum profissional cadastrado ainda.</p>';
         return;
     }
 
@@ -284,6 +450,7 @@ function renderizarProfissionais() {
 
         const card = document.createElement('div');
         card.style.backgroundColor = '#ffffff';
+        card.style.color = '#111827';
         card.style.border = '1px solid #cbd5e1';
         card.style.borderRadius = '8px';
         card.style.padding = '10px 12px';
@@ -294,11 +461,12 @@ function renderizarProfissionais() {
         card.style.gap = '10px';
 
         const info = document.createElement('div');
+        info.style.color = '#111827';
         const espTexto = prof.especialidade ? ` — ${escapeHtml(prof.especialidade)}` : '';
         const statusBadge = ativo
             ? '<span class="status-confirmado">Ativo</span>'
             : '<span class="status-pendente">Inativo</span>';
-        info.innerHTML = `<strong>${escapeHtml(prof.nome)}</strong>${espTexto} ${statusBadge}`;
+        info.innerHTML = `<strong style="color: #111827;">${escapeHtml(prof.nome)}</strong>${espTexto} ${statusBadge}`;
 
         const acoes = document.createElement('div');
         acoes.style.display = 'flex';
@@ -414,7 +582,7 @@ function renderizarTabela() {
     if (!tabela) return;
 
     if (!estaDesbloqueado()) {
-        tabela.innerHTML = '<tr><td colspan="7">Informe o PIN do barbeiro para visualizar e gerenciar os agendamentos.</td></tr>';
+        tabela.innerHTML = '<tr><td colspan="8">Informe o PIN do barbeiro para visualizar e gerenciar os agendamentos.</td></tr>';
         return;
     }
 
@@ -430,7 +598,7 @@ function renderizarTabela() {
     tabela.innerHTML = '';
 
     if (filtrados.length === 0) {
-        tabela.innerHTML = '<tr><td colspan="7">Nenhum agendamento encontrado para os filtros selecionados.</td></tr>';
+        tabela.innerHTML = '<tr><td colspan="8">Nenhum agendamento encontrado para os filtros selecionados.</td></tr>';
         return;
     }
 
@@ -474,12 +642,14 @@ window.carregarAgendamentos = async function() {
 
     if (!estaDesbloqueado()) {
         renderizarProfissionais();
+        renderizarServicosAdmin();
         renderizarTabela();
         return;
     }
 
     await carregarProfissionais();
-    tabela.innerHTML = '<tr><td colspan="7">A carregar agendamentos...</td></tr>';
+    renderizarServicosAdmin();
+    tabela.innerHTML = '<tr><td colspan="8">A carregar agendamentos...</td></tr>';
 
     try {
         const response = await fetch(API_AGENDAMENTOS);
@@ -496,12 +666,12 @@ window.carregarAgendamentos = async function() {
 
             renderizarTabela();
         } else {
-            tabela.innerHTML = '<tr><td colspan="7" style="color:red;">Erro ao carregar os agendamentos.</td></tr>';
+            tabela.innerHTML = '<tr><td colspan="8" style="color:red;">Erro ao carregar os agendamentos.</td></tr>';
             mostrarMensagemAdmin(`Erro ao carregar agendamentos (HTTP ${response.status}).`, true);
         }
     } catch (error) {
         console.error('Erro na requisição:', error);
-        tabela.innerHTML = '<tr><td colspan="7" style="color:red;">Erro ao conectar com o servidor.</td></tr>';
+        tabela.innerHTML = '<tr><td colspan="8" style="color:red;">Erro ao conectar com o servidor.</td></tr>';
         mostrarMensagemAdmin('Erro ao conectar com o servidor em localhost:8080.', true);
     }
 };
