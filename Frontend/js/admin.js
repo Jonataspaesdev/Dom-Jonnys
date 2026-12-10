@@ -1,5 +1,6 @@
-const API_AGENDAMENTOS = 'http://localhost:8080/api/agendamentos';
-const API_PROFISSIONAIS = 'http://localhost:8080/api/profissionais';
+const DOM_JONNYS_CFG = window.DOM_JONNYS_CONFIG || {};
+const API_AGENDAMENTOS = DOM_JONNYS_CFG.API_AGENDAMENTOS || 'http://localhost:8080/api/agendamentos';
+const API_PROFISSIONAIS = DOM_JONNYS_CFG.API_PROFISSIONAIS || 'http://localhost:8080/api/profissionais';
 const PIN_ADMIN = '1234';
 const SESSION_PIN_KEY = 'domjonnys_admin_unlocked';
 const SERVICOS_ADMIN_KEY = 'domjonnys_servicos';
@@ -672,7 +673,10 @@ window.carregarAgendamentos = async function() {
     } catch (error) {
         console.error('Erro na requisição:', error);
         tabela.innerHTML = '<tr><td colspan="8" style="color:red;">Erro ao conectar com o servidor.</td></tr>';
-        mostrarMensagemAdmin('Erro ao conectar com o servidor em localhost:8080.', true);
+        mostrarMensagemAdmin(
+            `Erro ao conectar com o servidor (${DOM_JONNYS_CFG.API_BASE_URL || 'API'}).`,
+            true
+        );
     }
 };
 

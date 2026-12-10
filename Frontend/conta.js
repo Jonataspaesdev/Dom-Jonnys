@@ -1,5 +1,6 @@
-const API_AGENDAMENTOS = 'http://localhost:8080/api/agendamentos';
-const API_PROFISSIONAIS = 'http://localhost:8080/api/profissionais';
+const DOM_JONNYS_CFG = window.DOM_JONNYS_CONFIG || {};
+const API_AGENDAMENTOS = DOM_JONNYS_CFG.API_AGENDAMENTOS || 'http://localhost:8080/api/agendamentos';
+const API_PROFISSIONAIS = DOM_JONNYS_CFG.API_PROFISSIONAIS || 'http://localhost:8080/api/profissionais';
 const SESSION_KEY = 'domjonnys_cliente';
 const USUARIOS_KEY = 'domjonnys_clientes_cadastrados';
 
@@ -190,7 +191,10 @@ async function cancelarAgendamentoCliente(id, cliente) {
         }
     } catch (err) {
         console.error('Erro ao cancelar agendamento:', err);
-        mostrarMensagem('Falha de comunicação ao cancelar agendamento.', true);
+        mostrarMensagem(
+            `Falha de comunicação ao cancelar agendamento (${DOM_JONNYS_CFG.API_BASE_URL || 'API'}).`,
+            true
+        );
     } finally {
         cancelandoId = null;
         await carregarAgendamentosCliente(cliente);

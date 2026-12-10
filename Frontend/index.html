@@ -436,6 +436,7 @@
         </div>
     </footer>
 
+    <script src="./js/config.js"></script>
     <script>
         (function atualizarEstadoClienteHome() {
             const statusEl = document.getElementById('statusSessaoHome');
@@ -462,8 +463,11 @@
             const container = document.getElementById('cardsProfissionais');
             if (!container) return;
 
+            const cfg = window.DOM_JONNYS_CONFIG || {};
+            const urlProfissionais = cfg.API_PROFISSIONAIS || 'http://localhost:8080/api/profissionais';
+
             try {
-                const resp = await fetch('http://localhost:8080/api/profissionais?apenasAtivos=true');
+                const resp = await fetch(`${urlProfissionais}?apenasAtivos=true`);
                 if (!resp.ok) return;
                 const lista = await resp.json();
                 if (!Array.isArray(lista) || lista.length === 0) return;

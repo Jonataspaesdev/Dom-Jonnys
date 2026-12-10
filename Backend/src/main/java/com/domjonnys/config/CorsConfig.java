@@ -17,6 +17,8 @@ public class CorsConfig {
                         .allowedOriginPatterns(
                             "http://127.0.0.1:*",
                             "http://localhost:*",
+                            "https://SEU-PROJETO.vercel.app",
+                            "https://*.vercel.app",
                             "null"
                         )
                         .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")

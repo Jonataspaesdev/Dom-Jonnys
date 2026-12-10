@@ -1,5 +1,6 @@
-const API_AGENDAMENTOS = 'http://localhost:8080/api/agendamentos';
-const API_PROFISSIONAIS = 'http://localhost:8080/api/profissionais';
+const DOM_JONNYS_CFG = window.DOM_JONNYS_CONFIG || {};
+const API_AGENDAMENTOS = DOM_JONNYS_CFG.API_AGENDAMENTOS || 'http://localhost:8080/api/agendamentos';
+const API_PROFISSIONAIS = DOM_JONNYS_CFG.API_PROFISSIONAIS || 'http://localhost:8080/api/profissionais';
 const SESSION_KEY = 'domjonnys_cliente';
 const SERVICOS_KEY = 'domjonnys_servicos';
 
@@ -344,7 +345,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         } catch (error) {
             console.error('Erro ao enviar agendamento:', error);
-            mostrarMensagem('Erro ao conectar com o servidor em localhost:8080.', true);
+            mostrarMensagem(
+                `Erro ao conectar com o servidor (${DOM_JONNYS_CFG.API_BASE_URL || 'API'}).`,
+                true
+            );
         } finally {
             enviandoAgendamento = false;
             if (submitBtn) submitBtn.disabled = false;
