@@ -1,6 +1,6 @@
 # Dom Jonnys — Sistema de Agendamento para Barbearia
 
-Aplicação web full-stack para agendamento de horários na barbearia **Dom Jonnys**, composta por backend em **Java / Spring Boot** com banco **H2** e frontend em **HTML, CSS e JavaScript**.
+Aplicação web full-stack para agendamento de horários na barbearia **Dom Jonnys**, composta por backend em **Java / Spring Boot** com banco **H2** e frontend em **HTML, CSS e JavaScript** com layout responsivo mobile-first.
 
 ## Funcionalidades
 
@@ -16,9 +16,13 @@ Aplicação web full-stack para agendamento de horários na barbearia **Dom Jonn
 * **Painel do Barbeiro (`Frontend/admin.html` e `Frontend/js/admin.js`):**
   * Acesso protegido por PIN do barbeiro (com desbloqueio na sessão atual via `sessionStorage` e opção de bloquear novamente).
   * Filtros por **data** e por **status** (`TODOS`, `PENDENTE`, `CONFIRMADO`), com botão para limpar filtros.
-  * Listagem dos agendamentos em tabela com ordenação por data e horário e exibição de data no formato `DD/MM/AAAA`.
+  * Listagem dos agendamentos em cards no celular e em tabela no computador, com ordenação por data e horário e exibição de data no formato `DD/MM/AAAA`.
   * Confirmação de agendamentos (`PUT http://localhost:8080/api/agendamentos/{id}/confirmar`) e cancelamento (`DELETE http://localhost:8080/api/agendamentos/{id}`).
   * Bloqueio de duplo clique durante as requisições e mensagens de sucesso ou erro na tela.
+* **UI/UX e Responsividade (`Frontend/css/estilo.css`):**
+  * Design limpo, moderno e acessível para todas as idades, com alto contraste, tipografia legível (`16px` nos campos e controles) e botões com área de toque confortável (`>= 44px`).
+  * Barra de navegação rápida no topo entre **Conta**, **Agendar** e **Admin**.
+  * Layout mobile-first que adapta formulários, filtros e a listagem do painel administrativo em cards individuais em telas pequenas (`<= 640px`) e em tabela completa no desktop.
 
 ## Regras de Agendamento
 
@@ -43,7 +47,7 @@ Aplicação web full-stack para agendamento de horários na barbearia **Dom Jonn
 ## Estrutura do Projeto
 
 * `Backend/`: aplicação Spring Boot (`com.domjonnys.DemoApplication`), controllers REST, regras de negócio, configuração CORS e banco H2.
-* `Frontend/`: páginas estáticas (`conta.html`, `agendamento.html`, `admin.html`) e scripts (`conta.js`, `js/agendamento.js`, `js/admin.js`).
+* `Frontend/`: páginas estáticas (`conta.html`, `agendamento.html`, `admin.html`), folha de estilos (`css/estilo.css`) e scripts (`conta.js`, `js/agendamento.js`, `js/admin.js`).
 
 ## Como Executar Localmente
 
@@ -53,6 +57,6 @@ Aplicação web full-stack para agendamento de horários na barbearia **Dom Jonn
    * Sirva a pasta `Frontend` (por exemplo, pelo Live Server em `http://127.0.0.1:5500/Frontend/conta.html`).
 3. **Testar o fluxo completo:**
    * Entre ou cadastre um cliente em `conta.html`.
-   * Crie um agendamento em `agendamento.html` em uma data e horário livres (de 30 em 30 minutos, dentro do funcionamento) e confira que horários já ocupados aparecem bloqueados.
+   * Navegue para `agendamento.html`, crie um agendamento em uma data e horário livres (de 30 em 30 minutos, dentro do funcionamento) e confira que horários já ocupados aparecem bloqueados.
    * Confira o registro em **Meus agendamentos** na `conta.html` e teste o cancelamento pelo cliente.
    * Abra `admin.html`, informe o PIN do barbeiro, teste os filtros de data e status e confirme ou cancele agendamentos.
