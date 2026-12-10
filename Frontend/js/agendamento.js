@@ -73,14 +73,87 @@ function horarioEmIntervalo30Min(horario) {
     return horario >= '09:00' && horario <= '19:00';
 }
 
+function normalizarHorario(horario) {
+    if (!horario) return '';
+    return String(horario).trim().slice(0, 5);
+}
+
+function resetarOpcoesHorario(horarioSelect) {
+    if (!horarioSelect) return;
+
+    Array.from(horarioSelect.options).forEach((opt) => {
+        if (!opt.value) return;
+        opt.disabled = false;
+        opt.textContent = opt.value;
+    });
+}
+
+async function atualizarHorariosDisponiveis(dataSelecionada, horarioSelect, mensagemEl) {
+    if (!horarioSelect) return;
+
+    resetarOpcoesHorario(horarioSelect);
+
+    if (!dataSelecionada) return;
+
+    const dataObj = new Date(`${dataSelecionada}T12:00:00`);
+    if (Number.isNaN(dataObj.getTime()) || dataObj.getDay() === 0 || FERIADOS.has(dataSelecionada)) {
+        Array.from(horarioSelect.options).forEach((opt) => {
+            if (opt.value) opt.disabled = true;
+        });
+        horarioSelect.value = '';
+        if (mensagemEl) {
+            mensagemEl.style.color = 'red';
+            mensagemEl.innerText = 'Não há atendimento aos domingos e feriados. Funcionamento: seg. a sáb., das 09:00 às 19:00.';
+        }
+        return;
+    }
+
+    try {
+        const response = await fetch(API_AGENDAMENTOS);
+        if (!response.ok) return;
+
+        const agendamentos = await response.json();
+        const ocupados = new Set(
+            agendamentos
+                .filter((a) => a.data === dataSelecionada)
+                .map((a) => normalizarHorario(a.horario))
+        );
+
+        Array.from(horarioSelect.options).forEach((opt) => {
+            if (!opt.value) return;
+            if (ocupados.has(opt.value)) {
+                opt.disabled = true;
+                opt.textContent = `${opt.value} (Ocupado)`;
+                if (horarioSelect.value === opt.value) {
+                    horarioSelect.value = '';
+                }
+            }
+        });
+
+        if (mensagemEl && mensagemEl.innerText.includes('domingos e feriados')) {
+            mensagemEl.innerText = '';
+        }
+    } catch (error) {
+        console.error('Erro ao verificar horários disponíveis:', error);
+    }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('formAgendamento');
     const clienteInfoInput = document.getElementById('clienteInfo');
+    const dataInput = document.getElementById('data');
+    const horarioSelect = document.getElementById('horario');
     const mensagemEl = document.getElementById('mensagem');
 
     if (!form || !mensagemEl) return;
 
     preencherClienteLogado(clienteInfoInput);
+
+    if (dataInput && horarioSelect) {
+        dataInput.addEventListener('change', () => {
+            atualizarHorariosDisponiveis(dataInput.value, horarioSelect, mensagemEl);
+        });
+    }
 
     form.addEventListener('submit', async function(event) {
         event.preventDefault();
@@ -95,8 +168,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        const data = document.getElementById('data').value;
-        const horario = document.getElementById('horario').value.trim();
+        const data = dataInput ? dataInput.value : '';
+        const horario = horarioSelect ? horarioSelect.value.trim() : '';
 
         const agendamento = {
             clienteInfo,
@@ -137,12 +210,20 @@ document.addEventListener('DOMContentLoaded', () => {
             if (response.ok) {
                 mensagemEl.style.color = 'green';
                 mensagemEl.innerText = 'Agendamento realizado com sucesso!';
+                const dataAgendada = data;
                 form.reset();
                 preencherClienteLogado(clienteInfoInput);
+                if (dataInput) {
+                    dataInput.value = dataAgendada;
+                    await atualizarHorariosDisponiveis(dataAgendada, horarioSelect, mensagemEl);
+                }
             } else {
                 const erroTexto = await response.text();
                 mensagemEl.style.color = 'red';
                 mensagemEl.innerText = erroTexto || `Erro ao realizar o agendamento (HTTP ${response.status}).`;
+                if (dataInput && dataInput.value) {
+                    await atualizarHorariosDisponiveis(dataInput.value, horarioSelect, mensagemEl);
+                }
             }
         } catch (error) {
             console.error('Erro na requisição:', error);

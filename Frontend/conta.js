@@ -44,6 +44,40 @@ async function buscarPorTermo(termo) {
   return Array.isArray(dados) ? dados : [];
 }
 
+async function cancelarAgendamentoCliente(id, botao) {
+  if (id === undefined || id === null) return;
+
+  const confirmar = window.confirm("Tem certeza que deseja cancelar este agendamento?");
+  if (!confirmar) return;
+
+  if (botao) {
+    botao.disabled = true;
+    botao.textContent = "Cancelando...";
+  }
+
+  try {
+    const res = await fetch(`${AGENDAMENTOS_API}/${id}`, {
+      method: "DELETE",
+    });
+
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+
+    mostrarMensagem("Agendamento cancelado com sucesso!");
+    const cliente = obterClienteLogado();
+    if (cliente) {
+      await carregarAgendamentosCliente(cliente);
+    }
+  } catch {
+    mostrarMensagem("Não foi possível cancelar o agendamento.", true);
+    if (botao) {
+      botao.disabled = false;
+      botao.textContent = "Cancelar agendamento";
+    }
+  }
+}
+
 async function carregarAgendamentosCliente(cliente) {
   if (!cliente || !listaAgendamentosEl) return;
 
@@ -79,7 +113,12 @@ async function carregarAgendamentosCliente(cliente) {
           <div style="border: 1px solid #ccc; padding: 8px; margin: 8px 0;">
             <strong>${ag.servico || "Serviço"}</strong><br />
             Data: ${ag.data || "-"} | Horário: ${ag.horario || "-"}<br />
-            Status: ${ag.status || "PENDENTE"}
+            Status: ${ag.status || "PENDENTE"}<br />
+            ${
+              ag.id !== undefined && ag.id !== null
+                ? `<button type="button" class="btn-cancelar-agendamento" data-id="${ag.id}" style="margin-top: 8px;">Cancelar agendamento</button>`
+                : ""
+            }
           </div>
         `
       )
@@ -104,6 +143,12 @@ function atualizarEstadoTela() {
   boxAgendamentos.style.display = "block";
   carregarAgendamentosCliente(cliente);
 }
+
+listaAgendamentosEl.addEventListener("click", (e) => {
+  const botao = e.target.closest(".btn-cancelar-agendamento");
+  if (!botao) return;
+  cancelarAgendamentoCliente(botao.dataset.id, botao);
+});
 
 formLogin.addEventListener("submit", async (e) => {
   e.preventDefault();
