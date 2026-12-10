@@ -1,7 +1,9 @@
 package com.domjonnys.controller;
 
 import com.domjonnys.model.Agendamento;
+import com.domjonnys.model.Profissional;
 import com.domjonnys.repository.AgendamentoRepository;
+import com.domjonnys.repository.ProfissionalRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -11,6 +13,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 @RestController
@@ -42,9 +45,13 @@ public class AgendamentoController {
     );
 
     private final AgendamentoRepository agendamentoRepository;
+    private final ProfissionalRepository profissionalRepository;
 
-    public AgendamentoController(AgendamentoRepository agendamentoRepository) {
+    public AgendamentoController(
+            AgendamentoRepository agendamentoRepository,
+            ProfissionalRepository profissionalRepository) {
         this.agendamentoRepository = agendamentoRepository;
+        this.profissionalRepository = profissionalRepository;
     }
 
     @PostMapping
@@ -73,7 +80,7 @@ public class AgendamentoController {
         if (horarioSolicitado.isBefore(HORARIO_ABERTURA) || horarioSolicitado.isAfter(HORARIO_FECHAMENTO)) {
             return ResponseEntity
                     .status(HttpStatus.BAD_REQUEST)
-                    .body("A barbearia funciona de segunda a sábado, das 09:00 às 19:00.");
+                    .body("O estabelecimento funciona de segunda a sábado, das 09:00 às 19:00.");
         }
 
         int minuto = horarioSolicitado.getMinute();
@@ -85,10 +92,35 @@ public class AgendamentoController {
 
         String horarioLimpo = String.format("%02d:%02d", horarioSolicitado.getHour(), minuto);
 
-        if (agendamentoRepository.existsByDataAndHorario(agendamento.getData(), horarioLimpo)) {
+        List<Profissional> ativos = profissionalRepository.findByAtivoTrueOrderByNomeAsc();
+        if (!ativos.isEmpty() && agendamento.getProfissionalId() == null) {
             return ResponseEntity
-                    .status(HttpStatus.CONFLICT)
-                    .body("Já existe um agendamento para esta data e horário.");
+                    .status(HttpStatus.BAD_REQUEST)
+                    .body("Selecione um profissional para realizar o agendamento.");
+        }
+
+        if (agendamento.getProfissionalId() != null) {
+            Optional<Profissional> profOpt = profissionalRepository.findById(agendamento.getProfissionalId());
+            if (profOpt.isEmpty() || !profOpt.get().isAtivo()) {
+                return ResponseEntity
+                        .status(HttpStatus.BAD_REQUEST)
+                        .body("Profissional inválido ou inativo.");
+            }
+
+            if (agendamentoRepository.existsByProfissionalIdAndDataAndHorario(
+                    agendamento.getProfissionalId(), agendamento.getData(), horarioLimpo)) {
+                return ResponseEntity
+                        .status(HttpStatus.CONFLICT)
+                        .body("Este profissional já possui um agendamento nesta data e horário.");
+            }
+
+            agendamento.setProfissionalNome(profOpt.get().getNome());
+        } else {
+            if (agendamentoRepository.existsByDataAndHorario(agendamento.getData(), horarioLimpo)) {
+                return ResponseEntity
+                        .status(HttpStatus.CONFLICT)
+                        .body("Já existe um agendamento para esta data e horário.");
+            }
         }
 
         agendamento.setHorario(horarioLimpo);

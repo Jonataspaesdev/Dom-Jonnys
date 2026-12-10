@@ -23,6 +23,10 @@ public class Agendamento {
     @Column(nullable = false)
     private String clienteInfo;
 
+    private Long profissionalId;
+
+    private String profissionalNome;
+
     private String status = "PENDENTE";
 
     public Agendamento() {}
@@ -43,6 +47,10 @@ public class Agendamento {
     public void setHorario(String horario) { this.horario = horario; }
     public String getClienteInfo() { return clienteInfo; }
     public void setClienteInfo(String clienteInfo) { this.clienteInfo = clienteInfo; }
+    public Long getProfissionalId() { return profissionalId; }
+    public void setProfissionalId(Long profissionalId) { this.profissionalId = profissionalId; }
+    public String getProfissionalNome() { return profissionalNome; }
+    public void setProfissionalNome(String profissionalNome) { this.profissionalNome = profissionalNome; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
 }

@@ -1,7 +1,8 @@
 const API_AGENDAMENTOS = 'http://localhost:8080/api/agendamentos';
-const STORAGE_KEY = 'domjonnys_cliente';
+const API_PROFISSIONAIS = 'http://localhost:8080/api/profissionais';
+const SESSION_KEY = 'domjonnys_cliente';
 
-const FERIADOS = new Set([
+const FERIADOS_BR = new Set([
     '2026-01-01',
     '2026-04-21',
     '2026-05-01',
@@ -22,213 +23,269 @@ const FERIADOS = new Set([
     '2027-12-25'
 ]);
 
-function obterClienteLogado() {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
+let profissionaisAtivos = [];
+let enviandoAgendamento = false;
 
+function obterSessaoCliente() {
     try {
-        return JSON.parse(raw);
+        const bruta = localStorage.getItem(SESSION_KEY);
+        if (!bruta) return null;
+        const parsed = JSON.parse(bruta);
+        if (parsed && (parsed.email || parsed.nome)) return parsed;
+        return null;
     } catch {
-        localStorage.removeItem(STORAGE_KEY);
         return null;
     }
 }
 
-function formatarClienteInfo(cliente) {
+function montarClienteInfoSessao(cliente) {
     if (!cliente) return '';
+    const nome = (cliente.nome || '').trim();
+    const email = (cliente.email || '').trim();
+    const telefone = (cliente.telefone || '').trim();
 
-    const base =
-        cliente.nome && cliente.email
-            ? `${cliente.nome} (${cliente.email})`
-            : cliente.email || cliente.nome || '';
-
-    if (cliente.telefone) {
-        return `${base} - ${cliente.telefone}`;
+    let base = nome;
+    if (email) {
+        base = base ? `${base} (${email})` : email;
     }
-
+    if (telefone) {
+        base = base ? `${base} - ${telefone}` : telefone;
+    }
     return base;
 }
 
-function preencherClienteLogado(clienteInfoInput) {
-    if (!clienteInfoInput) return;
-    const cliente = obterClienteLogado();
-    if (!cliente) return;
+function exibirInfoSessao() {
+    const infoEl = document.getElementById('info-sessao');
+    const clienteInput = document.getElementById('clienteInfo');
+    const cliente = obterSessaoCliente();
 
-    if (!clienteInfoInput.value.trim()) {
-        clienteInfoInput.value = formatarClienteInfo(cliente);
-    }
-}
-
-function horarioEmIntervalo30Min(horario) {
-    const match = /^(\d{2}):(\d{2})$/.exec(horario);
-    if (!match) return false;
-
-    const hora = Number(match[1]);
-    const minuto = Number(match[2]);
-
-    if (hora < 0 || hora > 23 || (minuto !== 0 && minuto !== 30)) {
-        return false;
-    }
-
-    return horario >= '09:00' && horario <= '19:00';
-}
-
-function normalizarHorario(horario) {
-    if (!horario) return '';
-    return String(horario).trim().slice(0, 5);
-}
-
-function resetarOpcoesHorario(horarioSelect) {
-    if (!horarioSelect) return;
-
-    Array.from(horarioSelect.options).forEach((opt) => {
-        if (!opt.value) return;
-        opt.disabled = false;
-        opt.textContent = opt.value;
-    });
-}
-
-async function atualizarHorariosDisponiveis(dataSelecionada, horarioSelect, mensagemEl) {
-    if (!horarioSelect) return;
-
-    resetarOpcoesHorario(horarioSelect);
-
-    if (!dataSelecionada) return;
-
-    const dataObj = new Date(`${dataSelecionada}T12:00:00`);
-    if (Number.isNaN(dataObj.getTime()) || dataObj.getDay() === 0 || FERIADOS.has(dataSelecionada)) {
-        Array.from(horarioSelect.options).forEach((opt) => {
-            if (opt.value) opt.disabled = true;
-        });
-        horarioSelect.value = '';
-        if (mensagemEl) {
-            mensagemEl.style.color = 'red';
-            mensagemEl.innerText = 'Não há atendimento aos domingos e feriados. Funcionamento: seg. a sáb., das 09:00 às 19:00.';
+    if (cliente) {
+        const formatado = montarClienteInfoSessao(cliente);
+        if (infoEl) {
+            infoEl.textContent = `Logado como: ${cliente.nome || cliente.email}`;
         }
+        if (clienteInput && !clienteInput.value.trim()) {
+            clienteInput.value = formatado;
+        }
+    } else if (infoEl) {
+        infoEl.textContent = 'Você pode agendar diretamente ou entrar na sua conta em "Conta".';
+    }
+}
+
+function mostrarMensagem(texto, erro = false) {
+    const msgEl = document.getElementById('mensagem');
+    if (!msgEl) return;
+    msgEl.textContent = texto;
+    msgEl.style.color = erro ? '#b91c1c' : '#15803d';
+}
+
+function ehDomingoOuFeriado(dataISO) {
+    if (!dataISO) return false;
+    if (FERIADOS_BR.has(dataISO)) return true;
+    const [ano, mes, dia] = dataISO.split('-').map(Number);
+    if (!ano || !mes || !dia) return false;
+    const dataObj = new Date(ano, mes - 1, dia);
+    return dataObj.getDay() === 0;
+}
+
+function horarioValidoFuncionamento(horario) {
+    if (!horario || !/^\d{2}:\d{2}$/.test(horario)) return false;
+    const [hStr, mStr] = horario.split(':');
+    const hora = Number(hStr);
+    const minuto = Number(mStr);
+    if (minuto !== 0 && minuto !== 30) return false;
+    const minutosTotais = hora * 60 + minuto;
+    return minutosTotais >= 9 * 60 && minutosTotais <= 19 * 60;
+}
+
+async function carregarProfissionaisAtivos() {
+    const selectProf = document.getElementById('profissional');
+    if (!selectProf) return;
+
+    selectProf.innerHTML = '<option value="">Carregando profissionais...</option>';
+
+    try {
+        const resp = await fetch(`${API_PROFISSIONAIS}?apenasAtivos=true`);
+        if (!resp.ok) {
+            selectProf.innerHTML = '<option value="">Erro ao carregar profissionais</option>';
+            return;
+        }
+
+        const lista = await resp.json();
+        profissionaisAtivos = Array.isArray(lista) ? lista : [];
+
+        selectProf.innerHTML = '<option value="">Selecione um profissional</option>';
+        if (profissionaisAtivos.length === 0) {
+            const optVazio = document.createElement('option');
+            optVazio.value = '';
+            optVazio.textContent = 'Nenhum profissional ativo cadastrado';
+            selectProf.appendChild(optVazio);
+            return;
+        }
+
+        profissionaisAtivos.forEach((prof) => {
+            const option = document.createElement('option');
+            option.value = String(prof.id);
+            option.textContent = prof.especialidade
+                ? `${prof.nome} — ${prof.especialidade}`
+                : prof.nome;
+            selectProf.appendChild(option);
+        });
+    } catch (err) {
+        console.error('Erro ao carregar profissionais ativos:', err);
+        selectProf.innerHTML = '<option value="">Falha ao carregar profissionais</option>';
+    }
+}
+
+async function atualizarDisponibilidadeHorarios() {
+    const selectProf = document.getElementById('profissional');
+    const inputData = document.getElementById('data');
+    const selectHorario = document.getElementById('horario');
+    if (!selectProf || !inputData || !selectHorario) return;
+
+    const profissionalId = selectProf.value;
+    const dataSelecionada = inputData.value;
+    const bloqueadoPorDia = Boolean(dataSelecionada && ehDomingoOuFeriado(dataSelecionada));
+
+    Array.from(selectHorario.options).forEach((opt) => {
+        if (!opt.value) return;
+        const labelBase = opt.dataset.labelBase || opt.textContent.replace(/\s*\(Ocupado\)$/i, '');
+        opt.dataset.labelBase = labelBase;
+        opt.textContent = labelBase;
+        opt.disabled = bloqueadoPorDia;
+    });
+
+    if (bloqueadoPorDia) {
+        if (selectHorario.value) selectHorario.value = '';
+        mostrarMensagem('Não há atendimento aos domingos e feriados.', true);
+        return;
+    }
+
+    if (!profissionalId || !dataSelecionada) {
         return;
     }
 
     try {
-        const response = await fetch(API_AGENDAMENTOS);
-        if (!response.ok) return;
+        const resp = await fetch(API_AGENDAMENTOS);
+        if (!resp.ok) return;
 
-        const agendamentos = await response.json();
-        const ocupados = new Set(
+        const agendamentos = await resp.json();
+        if (!Array.isArray(agendamentos)) return;
+
+        const ocupadosDoProfissional = new Set(
             agendamentos
-                .filter((a) => a.data === dataSelecionada)
-                .map((a) => normalizarHorario(a.horario))
+                .filter((ag) =>
+                    ag.data === dataSelecionada &&
+                    String(ag.profissionalId ?? '') === String(profissionalId)
+                )
+                .map((ag) => ag.horario)
         );
 
-        Array.from(horarioSelect.options).forEach((opt) => {
+        Array.from(selectHorario.options).forEach((opt) => {
             if (!opt.value) return;
-            if (ocupados.has(opt.value)) {
+            const labelBase = opt.dataset.labelBase || opt.textContent;
+            if (ocupadosDoProfissional.has(opt.value)) {
                 opt.disabled = true;
-                opt.textContent = `${opt.value} (Ocupado)`;
-                if (horarioSelect.value === opt.value) {
-                    horarioSelect.value = '';
+                opt.textContent = `${labelBase} (Ocupado)`;
+                if (selectHorario.value === opt.value) {
+                    selectHorario.value = '';
                 }
+            } else {
+                opt.disabled = false;
+                opt.textContent = labelBase;
             }
         });
-
-        if (mensagemEl && mensagemEl.innerText.includes('domingos e feriados')) {
-            mensagemEl.innerText = '';
-        }
-    } catch (error) {
-        console.error('Erro ao verificar horários disponíveis:', error);
+    } catch (err) {
+        console.error('Erro ao verificar horários ocupados:', err);
     }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+    exibirInfoSessao();
+    await carregarProfissionaisAtivos();
+
+    const selectProf = document.getElementById('profissional');
+    const inputData = document.getElementById('data');
     const form = document.getElementById('formAgendamento');
-    const clienteInfoInput = document.getElementById('clienteInfo');
-    const dataInput = document.getElementById('data');
-    const horarioSelect = document.getElementById('horario');
-    const mensagemEl = document.getElementById('mensagem');
 
-    if (!form || !mensagemEl) return;
-
-    preencherClienteLogado(clienteInfoInput);
-
-    if (dataInput && horarioSelect) {
-        dataInput.addEventListener('change', () => {
-            atualizarHorariosDisponiveis(dataInput.value, horarioSelect, mensagemEl);
-        });
+    if (selectProf) {
+        selectProf.addEventListener('change', atualizarDisponibilidadeHorarios);
+    }
+    if (inputData) {
+        inputData.addEventListener('change', atualizarDisponibilidadeHorarios);
     }
 
-    form.addEventListener('submit', async function(event) {
+    if (!form) return;
+
+    form.addEventListener('submit', async (event) => {
         event.preventDefault();
+        if (enviandoAgendamento) return;
 
-        const cliente = obterClienteLogado();
-        let clienteInfo = clienteInfoInput ? clienteInfoInput.value.trim() : '';
+        const clienteInfo = document.getElementById('clienteInfo').value.trim();
+        const profissionalIdBruto = document.getElementById('profissional').value;
+        const servico = document.getElementById('servico').value;
+        const data = document.getElementById('data').value;
+        const horario = document.getElementById('horario').value;
+        const submitBtn = form.querySelector('button[type="submit"]');
 
-        if (cliente && cliente.email && !clienteInfo.includes(cliente.email)) {
-            clienteInfo = formatarClienteInfo(cliente);
-            if (clienteInfoInput) {
-                clienteInfoInput.value = clienteInfo;
-            }
+        if (!clienteInfo || !servico || !data || !horario) {
+            mostrarMensagem('Preencha todos os campos obrigatórios.', true);
+            return;
         }
 
-        const data = dataInput ? dataInput.value : '';
-        const horario = horarioSelect ? horarioSelect.value.trim() : '';
+        if (profissionaisAtivos.length > 0 && !profissionalIdBruto) {
+            mostrarMensagem('Selecione um profissional para o agendamento.', true);
+            return;
+        }
 
-        const agendamento = {
+        if (ehDomingoOuFeriado(data)) {
+            mostrarMensagem('Não há atendimento aos domingos e feriados.', true);
+            return;
+        }
+
+        if (!horarioValidoFuncionamento(horario)) {
+            mostrarMensagem('Escolha um horário de 30 em 30 minutos entre 09:00 e 19:00.', true);
+            return;
+        }
+
+        const profissionalSelecionado = profissionaisAtivos.find(
+            (p) => String(p.id) === String(profissionalIdBruto)
+        );
+
+        const payload = {
             clienteInfo,
-            servico: document.getElementById('servico').value.trim(),
-            data: data,
-            horario: horario,
-            status: 'PENDENTE'
+            profissionalId: profissionalIdBruto ? Number(profissionalIdBruto) : null,
+            profissionalNome: profissionalSelecionado ? profissionalSelecionado.nome : null,
+            servico,
+            data,
+            horario
         };
 
-        if (!agendamento.clienteInfo || !agendamento.servico || !agendamento.data || !agendamento.horario) {
-            mensagemEl.style.color = 'red';
-            mensagemEl.innerText = 'Preencha todos os campos obrigatórios.';
-            return;
-        }
-
-        const dataObj = new Date(`${data}T12:00:00`);
-        if (Number.isNaN(dataObj.getTime()) || dataObj.getDay() === 0 || FERIADOS.has(data)) {
-            mensagemEl.style.color = 'red';
-            mensagemEl.innerText = 'Não há atendimento aos domingos e feriados. Funcionamento: seg. a sáb., das 09:00 às 19:00.';
-            return;
-        }
-
-        if (!horarioEmIntervalo30Min(horario)) {
-            mensagemEl.style.color = 'red';
-            mensagemEl.innerText = 'Escolha um horário de 30 em 30 minutos, das 09:00 às 19:00.';
-            return;
-        }
+        enviandoAgendamento = true;
+        if (submitBtn) submitBtn.disabled = true;
+        mostrarMensagem('Enviando agendamento...');
 
         try {
             const response = await fetch(API_AGENDAMENTOS, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(agendamento)
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
             });
 
             if (response.ok) {
-                mensagemEl.style.color = 'green';
-                mensagemEl.innerText = 'Agendamento realizado com sucesso!';
-                const dataAgendada = data;
-                form.reset();
-                preencherClienteLogado(clienteInfoInput);
-                if (dataInput) {
-                    dataInput.value = dataAgendada;
-                    await atualizarHorariosDisponiveis(dataAgendada, horarioSelect, mensagemEl);
-                }
+                mostrarMensagem('Agendamento confirmado com sucesso!');
+                document.getElementById('horario').value = '';
+                await atualizarDisponibilidadeHorarios();
             } else {
                 const erroTexto = await response.text();
-                mensagemEl.style.color = 'red';
-                mensagemEl.innerText = erroTexto || `Erro ao realizar o agendamento (HTTP ${response.status}).`;
-                if (dataInput && dataInput.value) {
-                    await atualizarHorariosDisponiveis(dataInput.value, horarioSelect, mensagemEl);
-                }
+                mostrarMensagem(erroTexto || `Erro ao agendar (HTTP ${response.status}).`, true);
             }
         } catch (error) {
-            console.error('Erro na requisição:', error);
-            mensagemEl.style.color = 'red';
-            mensagemEl.innerText = 'Não foi possível conectar ao servidor.';
+            console.error('Erro ao enviar agendamento:', error);
+            mostrarMensagem('Erro ao conectar com o servidor em localhost:8080.', true);
+        } finally {
+            enviandoAgendamento = false;
+            if (submitBtn) submitBtn.disabled = false;
         }
     });
 });

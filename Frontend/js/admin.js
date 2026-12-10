@@ -1,11 +1,18 @@
 const API_AGENDAMENTOS = 'http://localhost:8080/api/agendamentos';
+const API_PROFISSIONAIS = 'http://localhost:8080/api/profissionais';
 const PIN_ADMIN = '1234';
 const SESSION_PIN_KEY = 'domjonnys_admin_unlocked';
 
 const acoesEmAndamento = new Set();
+const acoesProfissionalEmAndamento = new Set();
+
 let todosAgendamentosCache = [];
+let todosProfissionaisCache = [];
+
 let filtroDataAtual = '';
 let filtroStatusAtual = 'TODOS';
+let filtroProfissionalAtual = 'TODOS';
+let salvandoProfissional = false;
 
 function escapeHtml(valor) {
     return String(valor ?? '')
@@ -64,14 +71,11 @@ function montarControlesAdmin() {
     if (!document.getElementById('painelPinAdmin')) {
         const boxPin = document.createElement('div');
         boxPin.id = 'painelPinAdmin';
-        boxPin.style.margin = '12px 0';
-        boxPin.style.padding = '12px';
-        boxPin.style.border = '1px solid #ccc';
         boxPin.innerHTML = `
             <label for="inputPinAdmin"><strong>PIN do Barbeiro:</strong></label>
-            <input type="password" id="inputPinAdmin" placeholder="Digite o PIN" style="margin: 0 8px; padding: 6px;">
-            <button type="button" id="btnDesbloquearPin" style="padding: 6px 12px;">Desbloquear</button>
-            <button type="button" id="btnBloquearPin" style="padding: 6px 12px; display: none;">Bloquear</button>
+            <input type="password" id="inputPinAdmin" placeholder="Digite o PIN">
+            <button type="button" id="btnDesbloquearPin">Desbloquear</button>
+            <button type="button" id="btnBloquearPin" style="display: none;">Bloquear</button>
         `;
         tabelaPai.parentNode.insertBefore(boxPin, tabelaPai);
 
@@ -85,6 +89,7 @@ function montarControlesAdmin() {
                 inputPin.value = '';
                 mostrarMensagemAdmin('Painel administrativo desbloqueado.');
                 atualizarVisibilidadePin();
+                carregarProfissionais();
                 window.carregarAgendamentos();
             } else {
                 mostrarMensagemAdmin('PIN incorreto.', true);
@@ -103,30 +108,101 @@ function montarControlesAdmin() {
             sessionStorage.removeItem(SESSION_PIN_KEY);
             mostrarMensagemAdmin('Painel bloqueado.');
             atualizarVisibilidadePin();
+            renderizarProfissionais();
             renderizarTabela();
+        });
+    }
+
+    if (!document.getElementById('painelProfissionaisAdmin')) {
+        const boxProf = document.createElement('section');
+        boxProf.id = 'painelProfissionaisAdmin';
+        boxProf.style.backgroundColor = '#f1f5f9';
+        boxProf.style.border = '1px solid #e2e8f0';
+        boxProf.style.borderRadius = '10px';
+        boxProf.style.padding = '14px';
+        boxProf.style.margin = '14px 0';
+        boxProf.innerHTML = `
+            <h3 style="margin: 0 0 10px; font-size: 1.05rem;">Profissionais</h3>
+            <form id="formProfissionalAdmin" autocomplete="off" style="display: flex; flex-direction: column; gap: 10px;">
+                <input type="text" id="nomeProfissional" placeholder="Nome do profissional (ex: Carlos)" required>
+                <input type="text" id="especialidadeProfissional" placeholder="Especialidade (ex: Corte, Barba, Estética)">
+                <button type="submit" id="btnSalvarProfissional">Cadastrar profissional</button>
+            </form>
+            <div id="listaProfissionaisAdmin" style="margin-top: 12px; display: flex; flex-direction: column; gap: 8px;"></div>
+        `;
+        tabelaPai.parentNode.insertBefore(boxProf, tabelaPai);
+
+        const formProf = document.getElementById('formProfissionalAdmin');
+        formProf.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!estaDesbloqueado() || salvandoProfissional) return;
+
+            const nomeInput = document.getElementById('nomeProfissional');
+            const espInput = document.getElementById('especialidadeProfissional');
+            const btnSalvar = document.getElementById('btnSalvarProfissional');
+
+            const nome = nomeInput.value.trim();
+            const especialidade = espInput.value.trim();
+
+            if (!nome) {
+                mostrarMensagemAdmin('Informe o nome do profissional.', true);
+                return;
+            }
+
+            salvandoProfissional = true;
+            if (btnSalvar) btnSalvar.disabled = true;
+            mostrarMensagemAdmin('Cadastrando profissional...');
+
+            try {
+                const resp = await fetch(API_PROFISSIONAIS, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nome, especialidade })
+                });
+
+                if (resp.ok) {
+                    nomeInput.value = '';
+                    espInput.value = '';
+                    mostrarMensagemAdmin('Profissional cadastrado com sucesso!');
+                    await carregarProfissionais();
+                } else {
+                    const msgErro = await resp.text();
+                    mostrarMensagemAdmin(msgErro || `Erro ao cadastrar profissional (HTTP ${resp.status}).`, true);
+                }
+            } catch (err) {
+                console.error('Erro ao cadastrar profissional:', err);
+                mostrarMensagemAdmin('Falha de comunicação com o servidor ao cadastrar profissional.', true);
+            } finally {
+                salvandoProfissional = false;
+                if (btnSalvar) btnSalvar.disabled = false;
+            }
         });
     }
 
     if (!document.getElementById('filtrosAdmin')) {
         const boxFiltros = document.createElement('div');
         boxFiltros.id = 'filtrosAdmin';
-        boxFiltros.style.margin = '12px 0';
-        boxFiltros.style.display = 'flex';
-        boxFiltros.style.gap = '10px';
-        boxFiltros.style.flexWrap = 'wrap';
-        boxFiltros.style.alignItems = 'center';
         boxFiltros.innerHTML = `
+            <label for="filtroProfissionalAdmin">Profissional:</label>
+            <select id="filtroProfissionalAdmin">
+                <option value="TODOS">Todos</option>
+            </select>
             <label for="filtroDataAdmin">Data:</label>
-            <input type="date" id="filtroDataAdmin" style="padding: 6px;">
+            <input type="date" id="filtroDataAdmin">
             <label for="filtroStatusAdmin">Status:</label>
-            <select id="filtroStatusAdmin" style="padding: 6px;">
+            <select id="filtroStatusAdmin">
                 <option value="TODOS">Todos</option>
                 <option value="PENDENTE">Pendente</option>
                 <option value="CONFIRMADO">Confirmado</option>
             </select>
-            <button type="button" id="btnLimparFiltrosAdmin" style="padding: 6px 12px;">Limpar filtros</button>
+            <button type="button" id="btnLimparFiltrosAdmin">Limpar filtros</button>
         `;
         tabelaPai.parentNode.insertBefore(boxFiltros, tabelaPai);
+
+        document.getElementById('filtroProfissionalAdmin').addEventListener('change', (e) => {
+            filtroProfissionalAtual = e.target.value;
+            renderizarTabela();
+        });
 
         document.getElementById('filtroDataAdmin').addEventListener('change', (e) => {
             filtroDataAtual = e.target.value;
@@ -139,8 +215,10 @@ function montarControlesAdmin() {
         });
 
         document.getElementById('btnLimparFiltrosAdmin').addEventListener('click', () => {
+            filtroProfissionalAtual = 'TODOS';
             filtroDataAtual = '';
             filtroStatusAtual = 'TODOS';
+            document.getElementById('filtroProfissionalAdmin').value = 'TODOS';
             document.getElementById('filtroDataAdmin').value = '';
             document.getElementById('filtroStatusAdmin').value = 'TODOS';
             renderizarTabela();
@@ -155,12 +233,180 @@ function atualizarVisibilidadePin() {
     const inputPin = document.getElementById('inputPinAdmin');
     const btnDesbloquear = document.getElementById('btnDesbloquearPin');
     const btnBloquear = document.getElementById('btnBloquearPin');
+    const boxProf = document.getElementById('painelProfissionaisAdmin');
     const boxFiltros = document.getElementById('filtrosAdmin');
 
     if (inputPin) inputPin.style.display = desbloqueado ? 'none' : 'inline-block';
     if (btnDesbloquear) btnDesbloquear.style.display = desbloqueado ? 'none' : 'inline-block';
     if (btnBloquear) btnBloquear.style.display = desbloqueado ? 'inline-block' : 'none';
+    if (boxProf) boxProf.style.display = desbloqueado ? 'block' : 'none';
     if (boxFiltros) boxFiltros.style.display = desbloqueado ? 'flex' : 'none';
+}
+
+function popularFiltroProfissionais() {
+    const selectFiltro = document.getElementById('filtroProfissionalAdmin');
+    if (!selectFiltro) return;
+
+    const valorAnterior = filtroProfissionalAtual;
+    selectFiltro.innerHTML = '<option value="TODOS">Todos</option>';
+
+    todosProfissionaisCache.forEach((prof) => {
+        const option = document.createElement('option');
+        option.value = String(prof.id);
+        option.textContent = prof.ativo ? prof.nome : `${prof.nome} (Inativo)`;
+        selectFiltro.appendChild(option);
+    });
+
+    const existeAnterior = Array.from(selectFiltro.options).some((opt) => opt.value === valorAnterior);
+    filtroProfissionalAtual = existeAnterior ? valorAnterior : 'TODOS';
+    selectFiltro.value = filtroProfissionalAtual;
+}
+
+function renderizarProfissionais() {
+    const listaEl = document.getElementById('listaProfissionaisAdmin');
+    if (!listaEl) return;
+
+    if (!estaDesbloqueado()) {
+        listaEl.innerHTML = '';
+        return;
+    }
+
+    if (todosProfissionaisCache.length === 0) {
+        listaEl.innerHTML = '<p style="margin: 0; font-size: 0.95rem;">Nenhum profissional cadastrado ainda.</p>';
+        return;
+    }
+
+    listaEl.innerHTML = '';
+    todosProfissionaisCache.forEach((prof) => {
+        const idNum = Number(prof.id);
+        const ocupado = acoesProfissionalEmAndamento.has(idNum);
+        const ativo = Boolean(prof.ativo);
+
+        const card = document.createElement('div');
+        card.style.backgroundColor = '#ffffff';
+        card.style.border = '1px solid #cbd5e1';
+        card.style.borderRadius = '8px';
+        card.style.padding = '10px 12px';
+        card.style.display = 'flex';
+        card.style.flexWrap = 'wrap';
+        card.style.justifyContent = 'space-between';
+        card.style.alignItems = 'center';
+        card.style.gap = '10px';
+
+        const info = document.createElement('div');
+        const espTexto = prof.especialidade ? ` — ${escapeHtml(prof.especialidade)}` : '';
+        const statusBadge = ativo
+            ? '<span class="status-confirmado">Ativo</span>'
+            : '<span class="status-pendente">Inativo</span>';
+        info.innerHTML = `<strong>${escapeHtml(prof.nome)}</strong>${espTexto} ${statusBadge}`;
+
+        const acoes = document.createElement('div');
+        acoes.style.display = 'flex';
+        acoes.style.gap = '8px';
+        acoes.style.flexWrap = 'wrap';
+
+        const btnStatus = document.createElement('button');
+        btnStatus.type = 'button';
+        btnStatus.textContent = ocupado ? 'Aguarde...' : (ativo ? 'Desativar' : 'Ativar');
+        btnStatus.disabled = ocupado;
+        btnStatus.style.minHeight = '38px';
+        btnStatus.style.padding = '6px 12px';
+        btnStatus.style.fontSize = '0.9rem';
+        btnStatus.addEventListener('click', () => alternarStatusProfissional(idNum));
+
+        const btnExcluir = document.createElement('button');
+        btnExcluir.type = 'button';
+        btnExcluir.className = 'btn-cancelar';
+        btnExcluir.textContent = ocupado ? 'Aguarde...' : 'Excluir';
+        btnExcluir.disabled = ocupado;
+        btnExcluir.addEventListener('click', () => excluirProfissional(idNum, prof.nome));
+
+        acoes.appendChild(btnStatus);
+        acoes.appendChild(btnExcluir);
+
+        card.appendChild(info);
+        card.appendChild(acoes);
+        listaEl.appendChild(card);
+    });
+}
+
+async function carregarProfissionais() {
+    if (!estaDesbloqueado()) {
+        renderizarProfissionais();
+        return;
+    }
+
+    try {
+        const resp = await fetch(`${API_PROFISSIONAIS}?apenasAtivos=false`);
+        if (resp.ok) {
+            const dados = await resp.json();
+            todosProfissionaisCache = Array.isArray(dados) ? dados : [];
+            popularFiltroProfissionais();
+            renderizarProfissionais();
+        }
+    } catch (err) {
+        console.error('Erro ao carregar profissionais:', err);
+    }
+}
+
+async function alternarStatusProfissional(id) {
+    if (!estaDesbloqueado() || acoesProfissionalEmAndamento.has(id)) return;
+
+    acoesProfissionalEmAndamento.add(id);
+    renderizarProfissionais();
+
+    try {
+        const resp = await fetch(`${API_PROFISSIONAIS}/${id}/status`, { method: 'PUT' });
+        if (resp.ok) {
+            mostrarMensagemAdmin('Status do profissional atualizado.');
+            await carregarProfissionais();
+        } else {
+            mostrarMensagemAdmin(`Erro ao atualizar profissional (HTTP ${resp.status}).`, true);
+        }
+    } catch (err) {
+        console.error('Erro ao alternar status:', err);
+        mostrarMensagemAdmin('Falha de comunicação ao atualizar profissional.', true);
+    } finally {
+        acoesProfissionalEmAndamento.delete(id);
+        renderizarProfissionais();
+    }
+}
+
+async function excluirProfissional(id, nome) {
+    if (!estaDesbloqueado() || acoesProfissionalEmAndamento.has(id)) return;
+
+    if (!confirm(`Deseja realmente excluir o profissional "${nome || `#${id}`}"?`)) {
+        return;
+    }
+
+    acoesProfissionalEmAndamento.add(id);
+    renderizarProfissionais();
+
+    try {
+        const resp = await fetch(`${API_PROFISSIONAIS}/${id}`, { method: 'DELETE' });
+        if (resp.ok) {
+            mostrarMensagemAdmin('Profissional excluído com sucesso.');
+            await carregarProfissionais();
+            await window.carregarAgendamentos();
+        } else {
+            mostrarMensagemAdmin(`Erro ao excluir profissional (HTTP ${resp.status}).`, true);
+        }
+    } catch (err) {
+        console.error('Erro ao excluir profissional:', err);
+        mostrarMensagemAdmin('Falha de comunicação ao excluir profissional.', true);
+    } finally {
+        acoesProfissionalEmAndamento.delete(id);
+        renderizarProfissionais();
+    }
+}
+
+function obterNomeProfissionalAgendamento(item) {
+    if (item.profissionalNome) return item.profissionalNome;
+    if (item.profissionalId != null) {
+        const encontrado = todosProfissionaisCache.find((p) => Number(p.id) === Number(item.profissionalId));
+        if (encontrado) return encontrado.nome;
+    }
+    return '—';
 }
 
 function renderizarTabela() {
@@ -176,7 +422,9 @@ function renderizarTabela() {
         const statusItem = item.status || 'PENDENTE';
         const bateData = !filtroDataAtual || item.data === filtroDataAtual;
         const bateStatus = filtroStatusAtual === 'TODOS' || statusItem === filtroStatusAtual;
-        return bateData && bateStatus;
+        const bateProf = filtroProfissionalAtual === 'TODOS' ||
+            String(item.profissionalId ?? '') === filtroProfissionalAtual;
+        return bateData && bateStatus && bateProf;
     });
 
     tabela.innerHTML = '';
@@ -193,6 +441,7 @@ function renderizarTabela() {
         const statusTexto = item.status || 'PENDENTE';
         const statusClass = statusTexto === 'CONFIRMADO' ? 'status-confirmado' : 'status-pendente';
         const dataFormatada = formatarDataBR(item.data);
+        const nomeProfissional = obterNomeProfissionalAgendamento(item);
 
         const botaoConfirmar = statusTexto !== 'CONFIRMADO'
             ? `<button type="button" class="btn-confirmar" ${ocupado ? 'disabled' : ''} onclick="confirmarAgendamento(${idNum})">${ocupado ? 'Aguarde...' : 'Confirmar'}</button>`
@@ -203,6 +452,7 @@ function renderizarTabela() {
         tr.innerHTML = `
             <td data-label="ID">${escapeHtml(item.id)}</td>
             <td data-label="Cliente / Contato">${escapeHtml(item.clienteInfo)}</td>
+            <td data-label="Profissional">${escapeHtml(nomeProfissional)}</td>
             <td data-label="Serviço">${escapeHtml(item.servico)}</td>
             <td data-label="Data">${escapeHtml(dataFormatada)}</td>
             <td data-label="Horário">${escapeHtml(item.horario)}</td>
@@ -223,10 +473,12 @@ window.carregarAgendamentos = async function() {
     if (!tabela) return;
 
     if (!estaDesbloqueado()) {
+        renderizarProfissionais();
         renderizarTabela();
         return;
     }
 
+    await carregarProfissionais();
     tabela.innerHTML = '<tr><td colspan="7">A carregar agendamentos...</td></tr>';
 
     try {
