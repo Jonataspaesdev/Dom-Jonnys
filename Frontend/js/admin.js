@@ -24,6 +24,7 @@ let filtroDataAtual = '';
 let filtroStatusAtual = 'TODOS';
 let filtroProfissionalAtual = 'TODOS';
 let salvandoProfissional = false;
+let salvandoEncaixe = false;
 let fazendoLogin = false;
 
 function escapeHtml(valor) {
@@ -142,18 +143,76 @@ function salvarServicosAdmin(lista) {
     localStorage.setItem(SERVICOS_ADMIN_KEY, JSON.stringify(lista));
 }
 
+function popularSelectServicosEncaixe() {
+    const selectSrv = document.getElementById('servicoEncaixe');
+    if (!selectSrv) return;
+
+    const valorAnterior = selectSrv.value;
+    const ativos = obterServicosAdmin().filter((s) => s.ativo !== false);
+    const lista = ativos.length > 0 ? ativos : SERVICOS_ADMIN_PADRAO;
+
+    selectSrv.innerHTML = '';
+    lista.forEach((srv) => {
+        const opt = document.createElement('option');
+        opt.value = srv.nome;
+        const precoFmt = Number(srv.preco || 0).toFixed(2).replace('.', ',');
+        opt.textContent = `${srv.nome} (R$ ${precoFmt})`;
+        selectSrv.appendChild(opt);
+    });
+
+    if (valorAnterior && Array.from(selectSrv.options).some((o) => o.value === valorAnterior)) {
+        selectSrv.value = valorAnterior;
+    }
+}
+
+function popularSelectProfissionaisEncaixe() {
+    const sessao = obterSessaoAuth();
+    const selectProf = document.getElementById('profissionalEncaixe');
+    const labelProf = document.getElementById('labelProfissionalEncaixe');
+    if (!selectProf || !sessao) return;
+
+    if (sessao.role === 'ADMIN') {
+        if (labelProf) labelProf.style.display = 'inline-block';
+        selectProf.style.display = 'inline-block';
+
+        const valorAnterior = selectProf.value;
+        selectProf.innerHTML = '';
+
+        todosProfissionaisCache
+            .filter((p) => p.ativo !== false)
+            .forEach((p) => {
+                const opt = document.createElement('option');
+                opt.value = String(p.id);
+                opt.textContent = p.nome;
+                selectProf.appendChild(opt);
+            });
+
+        if (valorAnterior && Array.from(selectProf.options).some((o) => o.value === valorAnterior)) {
+            selectProf.value = valorAnterior;
+        }
+    } else {
+        if (labelProf) labelProf.style.display = 'none';
+        selectProf.style.display = 'none';
+        selectProf.innerHTML = sessao.id != null
+            ? `<option value="${escapeHtml(sessao.id)}">${escapeHtml(sessao.nome)}</option>`
+            : '';
+    }
+}
+
 function renderizarServicosAdmin() {
     const listaEl = document.getElementById('listaServicosAdmin');
     if (!listaEl) return;
 
     if (!ehAdmin()) {
         listaEl.innerHTML = '';
+        popularSelectServicosEncaixe();
         return;
     }
 
     const servicos = obterServicosAdmin();
     if (servicos.length === 0) {
         listaEl.innerHTML = '<p style="margin: 0; font-size: 0.95rem; color: #111827;">Nenhum serviço cadastrado ainda.</p>';
+        popularSelectServicosEncaixe();
         return;
     }
 
@@ -219,6 +278,8 @@ function renderizarServicosAdmin() {
         card.appendChild(acoes);
         listaEl.appendChild(card);
     });
+
+    popularSelectServicosEncaixe();
 }
 
 async function realizarLogin(email, senha) {
@@ -469,6 +530,91 @@ function montarControlesAdmin() {
         });
     }
 
+    if (!document.getElementById('painelEncaixeAdmin')) {
+        const boxEncaixe = document.createElement('section');
+        boxEncaixe.id = 'painelEncaixeAdmin';
+        boxEncaixe.style.backgroundColor = '#f1f5f9';
+        boxEncaixe.style.color = '#111827';
+        boxEncaixe.style.border = '1px solid #e2e8f0';
+        boxEncaixe.style.borderRadius = '10px';
+        boxEncaixe.style.padding = '14px';
+        boxEncaixe.style.margin = '14px 0';
+        boxEncaixe.innerHTML = `
+            <h3 style="margin: 0 0 10px; font-size: 1.05rem; color: #111827;">Novo agendamento (cliente sem cadastro / encaixe)</h3>
+            <form id="formEncaixeAdmin" autocomplete="off" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+                <input type="text" id="clienteEncaixe" placeholder="Nome e contato (ex: Marcos - 61 99999-9999)" required style="flex: 1 1 240px; background-color: #ffffff; color: #111827; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 6px;">
+                <label id="labelProfissionalEncaixe" for="profissionalEncaixe" style="display: none; color: #111827;">Profissional:</label>
+                <select id="profissionalEncaixe" style="background-color: #ffffff; color: #111827; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 6px;"></select>
+                <select id="servicoEncaixe" required style="background-color: #ffffff; color: #111827; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 6px;"></select>
+                <input type="date" id="dataEncaixe" required style="background-color: #ffffff; color: #111827; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 6px;">
+                <input type="time" id="horarioEncaixe" required style="background-color: #ffffff; color: #111827; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 6px;">
+                <button type="submit" id="btnSalvarEncaixe">Agendar encaixe</button>
+            </form>
+        `;
+        tabelaPai.parentNode.insertBefore(boxEncaixe, tabelaPai);
+
+        const formEncaixe = document.getElementById('formEncaixeAdmin');
+        formEncaixe.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const sessao = obterSessaoAuth();
+            if (!sessao || salvandoEncaixe) return;
+
+            const clienteInfo = document.getElementById('clienteEncaixe')?.value.trim() || '';
+            const servico = document.getElementById('servicoEncaixe')?.value || '';
+            const data = document.getElementById('dataEncaixe')?.value || '';
+            const horario = document.getElementById('horarioEncaixe')?.value || '';
+            const profissionalId = sessao.role === 'ADMIN'
+                ? Number(document.getElementById('profissionalEncaixe')?.value)
+                : sessao.id;
+
+            if (!clienteInfo || !servico || !data || !horario || !profissionalId) {
+                mostrarMensagemAdmin('Preencha cliente, serviço, data e horário.', true);
+                return;
+            }
+
+            salvandoEncaixe = true;
+            const btnSalvar = document.getElementById('btnSalvarEncaixe');
+            if (btnSalvar) btnSalvar.disabled = true;
+            mostrarMensagemAdmin('Registrando encaixe...');
+
+            try {
+                const resp = await fetch(API_AGENDAMENTOS, {
+                    method: 'POST',
+                    headers: montarHeadersAuth(true),
+                    body: JSON.stringify({
+                        clienteInfo,
+                        profissionalId,
+                        servico,
+                        data,
+                        horario
+                    })
+                });
+
+                if (resp.status === 401 || resp.status === 403) {
+                    tratarSessaoExpirada(resp.status);
+                    return;
+                }
+
+                if (resp.ok) {
+                    formEncaixe.reset();
+                    popularSelectServicosEncaixe();
+                    popularSelectProfissionaisEncaixe();
+                    mostrarMensagemAdmin('Encaixe agendado com sucesso!');
+                    await window.carregarAgendamentos();
+                } else {
+                    const erroTexto = await resp.text();
+                    mostrarMensagemAdmin(erroTexto || `Erro ao agendar encaixe (HTTP ${resp.status}).`, true);
+                }
+            } catch (err) {
+                console.error('Erro ao agendar encaixe:', err);
+                mostrarMensagemAdmin('Falha de comunicação ao registrar encaixe.', true);
+            } finally {
+                salvandoEncaixe = false;
+                if (btnSalvar) btnSalvar.disabled = false;
+            }
+        });
+    }
+
     if (!document.getElementById('filtrosAdmin')) {
         const boxFiltros = document.createElement('div');
         boxFiltros.id = 'filtrosAdmin';
@@ -529,6 +675,7 @@ function atualizarVisibilidadeAuth() {
     const textoSessao = document.getElementById('textoSessaoAdmin');
     const boxProf = document.getElementById('painelProfissionaisAdmin');
     const boxSrv = document.getElementById('painelServicosAdmin');
+    const boxEncaixe = document.getElementById('painelEncaixeAdmin');
     const boxFiltros = document.getElementById('filtrosAdmin');
     const labelFiltroProf = document.getElementById('labelFiltroProfissional');
     const selFiltroProf = document.getElementById('filtroProfissionalAdmin');
@@ -541,10 +688,14 @@ function atualizarVisibilidadeAuth() {
 
     if (boxProf) boxProf.style.display = admin ? 'block' : 'none';
     if (boxSrv) boxSrv.style.display = admin ? 'block' : 'none';
+    if (boxEncaixe) boxEncaixe.style.display = autenticado ? 'block' : 'none';
     if (boxFiltros) boxFiltros.style.display = autenticado ? 'flex' : 'none';
 
     if (labelFiltroProf) labelFiltroProf.style.display = admin ? 'inline-block' : 'none';
     if (selFiltroProf) selFiltroProf.style.display = admin ? 'inline-block' : 'none';
+
+    popularSelectServicosEncaixe();
+    popularSelectProfissionaisEncaixe();
 }
 
 function tratarSessaoExpirada(status) {
@@ -677,6 +828,7 @@ async function carregarProfissionais() {
             const dados = await resp.json();
             todosProfissionaisCache = Array.isArray(dados) ? dados : [];
             popularFiltroProfissionais();
+            popularSelectProfissionaisEncaixe();
             renderizarProfissionais();
         }
     } catch (err) {
@@ -843,6 +995,7 @@ window.carregarAgendamentos = async function() {
 
     await carregarProfissionais();
     renderizarServicosAdmin();
+    popularSelectProfissionaisEncaixe();
     tabela.innerHTML = '<tr><td colspan="8">A carregar agendamentos...</td></tr>';
 
     try {
