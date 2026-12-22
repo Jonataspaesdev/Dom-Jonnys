@@ -1,8 +1,10 @@
 const DOM_JONNYS_CFG = window.DOM_JONNYS_CONFIG || {};
 const API_AGENDAMENTOS = DOM_JONNYS_CFG.API_AGENDAMENTOS || 'http://localhost:8080/api/agendamentos';
 const API_PROFISSIONAIS = DOM_JONNYS_CFG.API_PROFISSIONAIS || 'http://localhost:8080/api/profissionais';
-const PIN_ADMIN = '1234';
-const SESSION_PIN_KEY = 'domjonnys_admin_unlocked';
+const API_BASE_URL = (DOM_JONNYS_CFG.API_BASE_URL || API_AGENDAMENTOS.replace(/\/api\/agendamentos\/?$/, '')).replace(/\/+$/, '');
+const API_AUTH_LOGIN = DOM_JONNYS_CFG.API_AUTH_LOGIN || `${API_BASE_URL}/api/auth/login`;
+
+const SESSION_AUTH_KEY = 'domjonnys_auth_session';
 const SERVICOS_ADMIN_KEY = 'domjonnys_servicos';
 
 const SERVICOS_ADMIN_PADRAO = [
@@ -22,6 +24,7 @@ let filtroDataAtual = '';
 let filtroStatusAtual = 'TODOS';
 let filtroProfissionalAtual = 'TODOS';
 let salvandoProfissional = false;
+let fazendoLogin = false;
 
 function escapeHtml(valor) {
     return String(valor ?? '')
@@ -41,8 +44,56 @@ function formatarDataBR(dataISO) {
     return dataISO;
 }
 
-function estaDesbloqueado() {
-    return sessionStorage.getItem(SESSION_PIN_KEY) === 'true';
+function obterSessaoAuth() {
+    try {
+        const bruta = sessionStorage.getItem(SESSION_AUTH_KEY);
+        if (!bruta) return null;
+        const parsed = JSON.parse(bruta);
+        if (parsed && parsed.token && parsed.role) {
+            return {
+                token: String(parsed.token),
+                id: parsed.id != null ? Number(parsed.id) : null,
+                nome: String(parsed.nome || ''),
+                email: String(parsed.email || ''),
+                role: String(parsed.role).toUpperCase()
+            };
+        }
+        return null;
+    } catch {
+        return null;
+    }
+}
+
+function salvarSessaoAuth(sessao) {
+    sessionStorage.setItem(SESSION_AUTH_KEY, JSON.stringify(sessao));
+}
+
+function limparSessaoAuth() {
+    sessionStorage.removeItem(SESSION_AUTH_KEY);
+    todosAgendamentosCache = [];
+    todosProfissionaisCache = [];
+    filtroProfissionalAtual = 'TODOS';
+}
+
+function estaAutenticado() {
+    return Boolean(obterSessaoAuth());
+}
+
+function ehAdmin() {
+    const sessao = obterSessaoAuth();
+    return Boolean(sessao && sessao.role === 'ADMIN');
+}
+
+function montarHeadersAuth(incluirJson = false) {
+    const headers = {};
+    if (incluirJson) {
+        headers['Content-Type'] = 'application/json';
+    }
+    const sessao = obterSessaoAuth();
+    if (sessao && sessao.token) {
+        headers['Authorization'] = `Bearer ${sessao.token}`;
+    }
+    return headers;
 }
 
 function obterTabelaPai() {
@@ -95,7 +146,7 @@ function renderizarServicosAdmin() {
     const listaEl = document.getElementById('listaServicosAdmin');
     if (!listaEl) return;
 
-    if (!estaDesbloqueado()) {
+    if (!ehAdmin()) {
         listaEl.innerHTML = '';
         return;
     }
@@ -170,51 +221,105 @@ function renderizarServicosAdmin() {
     });
 }
 
+async function realizarLogin(email, senha) {
+    if (fazendoLogin) return;
+
+    const emailLimpo = String(email || '').trim();
+    const senhaLimpa = String(senha || '');
+
+    if (!emailLimpo || !senhaLimpa) {
+        mostrarMensagemAdmin('Informe e-mail e senha.', true);
+        return;
+    }
+
+    const btnEntrar = document.getElementById('btnEntrarAuth');
+    fazendoLogin = true;
+    if (btnEntrar) btnEntrar.disabled = true;
+    mostrarMensagemAdmin('Entrando...');
+
+    try {
+        const resp = await fetch(API_AUTH_LOGIN, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: emailLimpo, senha: senhaLimpa })
+        });
+
+        if (!resp.ok) {
+            const erroTexto = await resp.text();
+            mostrarMensagemAdmin(erroTexto || `Falha no login (HTTP ${resp.status}).`, true);
+            return;
+        }
+
+        const dados = await resp.json();
+        if (!dados || !dados.token) {
+            mostrarMensagemAdmin('Resposta de autenticação inválida.', true);
+            return;
+        }
+
+        salvarSessaoAuth({
+            token: dados.token,
+            id: dados.id,
+            nome: dados.nome,
+            email: dados.email || emailLimpo,
+            role: dados.role || 'BARBEIRO'
+        });
+
+        const inputSenha = document.getElementById('inputSenhaAuth');
+        if (inputSenha) inputSenha.value = '';
+
+        mostrarMensagemAdmin(`Bem-vindo, ${dados.nome || dados.email}!`);
+        atualizarVisibilidadeAuth();
+        await carregarProfissionais();
+        renderizarServicosAdmin();
+        await window.carregarAgendamentos();
+    } catch (err) {
+        console.error('Erro ao realizar login:', err);
+        mostrarMensagemAdmin('Falha de comunicação com o servidor ao entrar.', true);
+    } finally {
+        fazendoLogin = false;
+        if (btnEntrar) btnEntrar.disabled = false;
+    }
+}
+
 function montarControlesAdmin() {
     const tabelaPai = obterTabelaPai();
     if (!tabelaPai || !tabelaPai.parentNode) return;
 
-    if (!document.getElementById('painelPinAdmin')) {
-        const boxPin = document.createElement('div');
-        boxPin.id = 'painelPinAdmin';
-        boxPin.innerHTML = `
-            <label for="inputPinAdmin"><strong>PIN do Barbeiro:</strong></label>
-            <input type="password" id="inputPinAdmin" placeholder="Digite o PIN">
-            <button type="button" id="btnDesbloquearPin">Desbloquear</button>
-            <button type="button" id="btnBloquearPin" style="display: none;">Bloquear</button>
+    if (!document.getElementById('painelAuthAdmin')) {
+        const boxAuth = document.createElement('section');
+        boxAuth.id = 'painelAuthAdmin';
+        boxAuth.style.backgroundColor = '#f1f5f9';
+        boxAuth.style.color = '#111827';
+        boxAuth.style.border = '1px solid #e2e8f0';
+        boxAuth.style.borderRadius = '10px';
+        boxAuth.style.padding = '14px';
+        boxAuth.style.margin = '14px 0';
+        boxAuth.innerHTML = `
+            <form id="formLoginAdmin" autocomplete="on" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+                <input type="email" id="inputEmailAuth" placeholder="E-mail da conta" required style="background-color: #ffffff; color: #111827; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 6px; min-width: 220px;">
+                <input type="password" id="inputSenhaAuth" placeholder="Senha" required style="background-color: #ffffff; color: #111827; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 6px; min-width: 180px;">
+                <button type="submit" id="btnEntrarAuth">Entrar</button>
+            </form>
+            <div id="infoSessaoAdmin" style="display: none; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                <span id="textoSessaoAdmin"></span>
+                <button type="button" id="btnSairAuth">Sair</button>
+            </div>
         `;
-        tabelaPai.parentNode.insertBefore(boxPin, tabelaPai);
+        tabelaPai.parentNode.insertBefore(boxAuth, tabelaPai);
 
-        const inputPin = document.getElementById('inputPinAdmin');
-        const btnDesbloquear = document.getElementById('btnDesbloquearPin');
-        const btnBloquear = document.getElementById('btnBloquearPin');
-
-        const validarPin = () => {
-            if (inputPin.value.trim() === PIN_ADMIN) {
-                sessionStorage.setItem(SESSION_PIN_KEY, 'true');
-                inputPin.value = '';
-                mostrarMensagemAdmin('Painel administrativo desbloqueado.');
-                atualizarVisibilidadePin();
-                carregarProfissionais();
-                renderizarServicosAdmin();
-                window.carregarAgendamentos();
-            } else {
-                mostrarMensagemAdmin('PIN incorreto.', true);
-            }
-        };
-
-        btnDesbloquear.addEventListener('click', validarPin);
-        inputPin.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                validarPin();
-            }
+        const formLogin = document.getElementById('formLoginAdmin');
+        formLogin.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('inputEmailAuth')?.value || '';
+            const senha = document.getElementById('inputSenhaAuth')?.value || '';
+            await realizarLogin(email, senha);
         });
 
-        btnBloquear.addEventListener('click', () => {
-            sessionStorage.removeItem(SESSION_PIN_KEY);
-            mostrarMensagemAdmin('Painel bloqueado.');
-            atualizarVisibilidadePin();
+        const btnSair = document.getElementById('btnSairAuth');
+        btnSair.addEventListener('click', () => {
+            limparSessaoAuth();
+            mostrarMensagemAdmin('Sessão encerrada.');
+            atualizarVisibilidadeAuth();
             renderizarProfissionais();
             renderizarServicosAdmin();
             renderizarTabela();
@@ -231,10 +336,16 @@ function montarControlesAdmin() {
         boxProf.style.padding = '14px';
         boxProf.style.margin = '14px 0';
         boxProf.innerHTML = `
-            <h3 style="margin: 0 0 10px; font-size: 1.05rem; color: #111827;">Profissionais</h3>
+            <h3 style="margin: 0 0 10px; font-size: 1.05rem; color: #111827;">Profissionais e Contas</h3>
             <form id="formProfissionalAdmin" autocomplete="off" style="display: flex; flex-direction: column; gap: 10px;">
                 <input type="text" id="nomeProfissional" placeholder="Nome do profissional (ex: Carlos)" required style="background-color: #ffffff; color: #111827; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 6px;">
                 <input type="text" id="especialidadeProfissional" placeholder="Especialidade (ex: Corte, Barba, Estética)" style="background-color: #ffffff; color: #111827; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 6px;">
+                <input type="email" id="emailProfissional" placeholder="E-mail de acesso (ex: carlos@domjonnys.com)" required style="background-color: #ffffff; color: #111827; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 6px;">
+                <input type="password" id="senhaProfissional" placeholder="Senha inicial (mín. 6 caracteres)" minlength="6" required style="background-color: #ffffff; color: #111827; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 6px;">
+                <select id="roleProfissional" style="background-color: #ffffff; color: #111827; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 6px;">
+                    <option value="BARBEIRO">BARBEIRO (agenda própria)</option>
+                    <option value="ADMIN">ADMIN (acesso total)</option>
+                </select>
                 <button type="submit" id="btnSalvarProfissional">Cadastrar profissional</button>
             </form>
             <div id="listaProfissionaisAdmin" style="margin-top: 12px; display: flex; flex-direction: column; gap: 8px;"></div>
@@ -244,17 +355,23 @@ function montarControlesAdmin() {
         const formProf = document.getElementById('formProfissionalAdmin');
         formProf.addEventListener('submit', async (e) => {
             e.preventDefault();
-            if (!estaDesbloqueado() || salvandoProfissional) return;
+            if (!ehAdmin() || salvandoProfissional) return;
 
             const nomeInput = document.getElementById('nomeProfissional');
             const espInput = document.getElementById('especialidadeProfissional');
+            const emailInput = document.getElementById('emailProfissional');
+            const senhaInput = document.getElementById('senhaProfissional');
+            const roleInput = document.getElementById('roleProfissional');
             const btnSalvar = document.getElementById('btnSalvarProfissional');
 
             const nome = nomeInput.value.trim();
             const especialidade = espInput.value.trim();
+            const email = emailInput.value.trim().toLowerCase();
+            const senha = senhaInput.value;
+            const role = (roleInput?.value || 'BARBEIRO').toUpperCase();
 
-            if (!nome) {
-                mostrarMensagemAdmin('Informe o nome do profissional.', true);
+            if (!nome || !email || senha.length < 6) {
+                mostrarMensagemAdmin('Preencha nome, e-mail e senha com pelo menos 6 caracteres.', true);
                 return;
             }
 
@@ -265,14 +382,22 @@ function montarControlesAdmin() {
             try {
                 const resp = await fetch(API_PROFISSIONAIS, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ nome, especialidade })
+                    headers: montarHeadersAuth(true),
+                    body: JSON.stringify({ nome, especialidade, email, senha, role })
                 });
+
+                if (resp.status === 401 || resp.status === 403) {
+                    tratarSessaoExpirada(resp.status);
+                    return;
+                }
 
                 if (resp.ok) {
                     nomeInput.value = '';
                     espInput.value = '';
-                    mostrarMensagemAdmin('Profissional cadastrado com sucesso!');
+                    emailInput.value = '';
+                    senhaInput.value = '';
+                    if (roleInput) roleInput.value = 'BARBEIRO';
+                    mostrarMensagemAdmin('Profissional e conta cadastrados com sucesso!');
                     await carregarProfissionais();
                 } else {
                     const msgErro = await resp.text();
@@ -312,7 +437,7 @@ function montarControlesAdmin() {
         const formSrv = document.getElementById('formServicoAdmin');
         formSrv.addEventListener('submit', (e) => {
             e.preventDefault();
-            if (!estaDesbloqueado()) return;
+            if (!ehAdmin()) return;
 
             const nomeInput = document.getElementById('nomeServicoAdmin');
             const precoInput = document.getElementById('precoServicoAdmin');
@@ -348,7 +473,7 @@ function montarControlesAdmin() {
         const boxFiltros = document.createElement('div');
         boxFiltros.id = 'filtrosAdmin';
         boxFiltros.innerHTML = `
-            <label for="filtroProfissionalAdmin">Profissional:</label>
+            <label for="filtroProfissionalAdmin" id="labelFiltroProfissional">Profissional:</label>
             <select id="filtroProfissionalAdmin">
                 <option value="TODOS">Todos</option>
             </select>
@@ -380,39 +505,71 @@ function montarControlesAdmin() {
         });
 
         document.getElementById('btnLimparFiltrosAdmin').addEventListener('click', () => {
-            filtroProfissionalAtual = 'TODOS';
+            filtroProfissionalAtual = ehAdmin() ? 'TODOS' : String(obterSessaoAuth()?.id ?? 'TODOS');
             filtroDataAtual = '';
             filtroStatusAtual = 'TODOS';
-            document.getElementById('filtroProfissionalAdmin').value = 'TODOS';
+            const selProf = document.getElementById('filtroProfissionalAdmin');
+            if (selProf) selProf.value = filtroProfissionalAtual;
             document.getElementById('filtroDataAdmin').value = '';
             document.getElementById('filtroStatusAdmin').value = 'TODOS';
             renderizarTabela();
         });
     }
 
-    atualizarVisibilidadePin();
+    atualizarVisibilidadeAuth();
 }
 
-function atualizarVisibilidadePin() {
-    const desbloqueado = estaDesbloqueado();
-    const inputPin = document.getElementById('inputPinAdmin');
-    const btnDesbloquear = document.getElementById('btnDesbloquearPin');
-    const btnBloquear = document.getElementById('btnBloquearPin');
+function atualizarVisibilidadeAuth() {
+    const sessao = obterSessaoAuth();
+    const autenticado = Boolean(sessao);
+    const admin = Boolean(sessao && sessao.role === 'ADMIN');
+
+    const formLogin = document.getElementById('formLoginAdmin');
+    const infoSessao = document.getElementById('infoSessaoAdmin');
+    const textoSessao = document.getElementById('textoSessaoAdmin');
     const boxProf = document.getElementById('painelProfissionaisAdmin');
     const boxSrv = document.getElementById('painelServicosAdmin');
     const boxFiltros = document.getElementById('filtrosAdmin');
+    const labelFiltroProf = document.getElementById('labelFiltroProfissional');
+    const selFiltroProf = document.getElementById('filtroProfissionalAdmin');
 
-    if (inputPin) inputPin.style.display = desbloqueado ? 'none' : 'inline-block';
-    if (btnDesbloquear) btnDesbloquear.style.display = desbloqueado ? 'none' : 'inline-block';
-    if (btnBloquear) btnBloquear.style.display = desbloqueado ? 'inline-block' : 'none';
-    if (boxProf) boxProf.style.display = desbloqueado ? 'block' : 'none';
-    if (boxSrv) boxSrv.style.display = desbloqueado ? 'block' : 'none';
-    if (boxFiltros) boxFiltros.style.display = desbloqueado ? 'flex' : 'none';
+    if (formLogin) formLogin.style.display = autenticado ? 'none' : 'flex';
+    if (infoSessao) infoSessao.style.display = autenticado ? 'flex' : 'none';
+    if (textoSessao && sessao) {
+        textoSessao.innerHTML = `Logado como <strong>${escapeHtml(sessao.nome || sessao.email)}</strong> (${escapeHtml(sessao.role)})`;
+    }
+
+    if (boxProf) boxProf.style.display = admin ? 'block' : 'none';
+    if (boxSrv) boxSrv.style.display = admin ? 'block' : 'none';
+    if (boxFiltros) boxFiltros.style.display = autenticado ? 'flex' : 'none';
+
+    if (labelFiltroProf) labelFiltroProf.style.display = admin ? 'inline-block' : 'none';
+    if (selFiltroProf) selFiltroProf.style.display = admin ? 'inline-block' : 'none';
+}
+
+function tratarSessaoExpirada(status) {
+    limparSessaoAuth();
+    atualizarVisibilidadeAuth();
+    renderizarProfissionais();
+    renderizarServicosAdmin();
+    renderizarTabela();
+    mostrarMensagemAdmin(
+        status === 403
+            ? 'Acesso negado para este perfil. Entre com uma conta autorizada.'
+            : 'Sessão expirada ou inválida. Faça login novamente.',
+        true
+    );
 }
 
 function popularFiltroProfissionais() {
     const selectFiltro = document.getElementById('filtroProfissionalAdmin');
     if (!selectFiltro) return;
+
+    const sessao = obterSessaoAuth();
+    if (!sessao || sessao.role !== 'ADMIN') {
+        filtroProfissionalAtual = sessao?.id != null ? String(sessao.id) : 'TODOS';
+        return;
+    }
 
     const valorAnterior = filtroProfissionalAtual;
     selectFiltro.innerHTML = '<option value="TODOS">Todos</option>';
@@ -433,7 +590,7 @@ function renderizarProfissionais() {
     const listaEl = document.getElementById('listaProfissionaisAdmin');
     if (!listaEl) return;
 
-    if (!estaDesbloqueado()) {
+    if (!ehAdmin()) {
         listaEl.innerHTML = '';
         return;
     }
@@ -448,6 +605,7 @@ function renderizarProfissionais() {
         const idNum = Number(prof.id);
         const ocupado = acoesProfissionalEmAndamento.has(idNum);
         const ativo = Boolean(prof.ativo);
+        const roleProf = (prof.role || 'BARBEIRO').toUpperCase();
 
         const card = document.createElement('div');
         card.style.backgroundColor = '#ffffff';
@@ -464,10 +622,12 @@ function renderizarProfissionais() {
         const info = document.createElement('div');
         info.style.color = '#111827';
         const espTexto = prof.especialidade ? ` — ${escapeHtml(prof.especialidade)}` : '';
+        const emailTexto = prof.email ? ` • ${escapeHtml(prof.email)}` : '';
+        const roleBadge = ` <small>[${escapeHtml(roleProf)}]</small>`;
         const statusBadge = ativo
             ? '<span class="status-confirmado">Ativo</span>'
             : '<span class="status-pendente">Inativo</span>';
-        info.innerHTML = `<strong style="color: #111827;">${escapeHtml(prof.nome)}</strong>${espTexto} ${statusBadge}`;
+        info.innerHTML = `<strong style="color: #111827;">${escapeHtml(prof.nome)}</strong>${espTexto}${emailTexto}${roleBadge} ${statusBadge}`;
 
         const acoes = document.createElement('div');
         acoes.style.display = 'flex';
@@ -500,13 +660,19 @@ function renderizarProfissionais() {
 }
 
 async function carregarProfissionais() {
-    if (!estaDesbloqueado()) {
+    if (!estaAutenticado()) {
         renderizarProfissionais();
         return;
     }
 
     try {
-        const resp = await fetch(`${API_PROFISSIONAIS}?apenasAtivos=false`);
+        const resp = await fetch(`${API_PROFISSIONAIS}?apenasAtivos=false`, {
+            headers: montarHeadersAuth(false)
+        });
+        if (resp.status === 401) {
+            tratarSessaoExpirada(401);
+            return;
+        }
         if (resp.ok) {
             const dados = await resp.json();
             todosProfissionaisCache = Array.isArray(dados) ? dados : [];
@@ -519,13 +685,20 @@ async function carregarProfissionais() {
 }
 
 async function alternarStatusProfissional(id) {
-    if (!estaDesbloqueado() || acoesProfissionalEmAndamento.has(id)) return;
+    if (!ehAdmin() || acoesProfissionalEmAndamento.has(id)) return;
 
     acoesProfissionalEmAndamento.add(id);
     renderizarProfissionais();
 
     try {
-        const resp = await fetch(`${API_PROFISSIONAIS}/${id}/status`, { method: 'PUT' });
+        const resp = await fetch(`${API_PROFISSIONAIS}/${id}/status`, {
+            method: 'PUT',
+            headers: montarHeadersAuth(false)
+        });
+        if (resp.status === 401 || resp.status === 403) {
+            tratarSessaoExpirada(resp.status);
+            return;
+        }
         if (resp.ok) {
             mostrarMensagemAdmin('Status do profissional atualizado.');
             await carregarProfissionais();
@@ -542,7 +715,7 @@ async function alternarStatusProfissional(id) {
 }
 
 async function excluirProfissional(id, nome) {
-    if (!estaDesbloqueado() || acoesProfissionalEmAndamento.has(id)) return;
+    if (!ehAdmin() || acoesProfissionalEmAndamento.has(id)) return;
 
     if (!confirm(`Deseja realmente excluir o profissional "${nome || `#${id}`}"?`)) {
         return;
@@ -552,7 +725,14 @@ async function excluirProfissional(id, nome) {
     renderizarProfissionais();
 
     try {
-        const resp = await fetch(`${API_PROFISSIONAIS}/${id}`, { method: 'DELETE' });
+        const resp = await fetch(`${API_PROFISSIONAIS}/${id}`, {
+            method: 'DELETE',
+            headers: montarHeadersAuth(false)
+        });
+        if (resp.status === 401 || resp.status === 403) {
+            tratarSessaoExpirada(resp.status);
+            return;
+        }
         if (resp.ok) {
             mostrarMensagemAdmin('Profissional excluído com sucesso.');
             await carregarProfissionais();
@@ -575,6 +755,10 @@ function obterNomeProfissionalAgendamento(item) {
         const encontrado = todosProfissionaisCache.find((p) => Number(p.id) === Number(item.profissionalId));
         if (encontrado) return encontrado.nome;
     }
+    const sessao = obterSessaoAuth();
+    if (sessao && item.profissionalId != null && Number(item.profissionalId) === Number(sessao.id)) {
+        return sessao.nome || 'Minha agenda';
+    }
     return '—';
 }
 
@@ -582,15 +766,24 @@ function renderizarTabela() {
     const tabela = document.getElementById('tabelaAgendamentos');
     if (!tabela) return;
 
-    if (!estaDesbloqueado()) {
-        tabela.innerHTML = '<tr><td colspan="8">Informe o PIN do barbeiro para visualizar e gerenciar os agendamentos.</td></tr>';
+    const sessao = obterSessaoAuth();
+    if (!sessao) {
+        tabela.innerHTML = '<tr><td colspan="8">Faça login com seu e-mail e senha para visualizar e gerenciar os agendamentos.</td></tr>';
         return;
     }
+
+    const isAdmin = sessao.role === 'ADMIN';
 
     const filtrados = todosAgendamentosCache.filter((item) => {
         const statusItem = item.status || 'PENDENTE';
         const bateData = !filtroDataAtual || item.data === filtroDataAtual;
         const bateStatus = filtroStatusAtual === 'TODOS' || statusItem === filtroStatusAtual;
+
+        if (!isAdmin) {
+            const mesmoProf = sessao.id != null && Number(item.profissionalId) === Number(sessao.id);
+            return bateData && bateStatus && mesmoProf;
+        }
+
         const bateProf = filtroProfissionalAtual === 'TODOS' ||
             String(item.profissionalId ?? '') === filtroProfissionalAtual;
         return bateData && bateStatus && bateProf;
@@ -641,7 +834,7 @@ window.carregarAgendamentos = async function() {
     const tabela = document.getElementById('tabelaAgendamentos');
     if (!tabela) return;
 
-    if (!estaDesbloqueado()) {
+    if (!estaAutenticado()) {
         renderizarProfissionais();
         renderizarServicosAdmin();
         renderizarTabela();
@@ -653,7 +846,14 @@ window.carregarAgendamentos = async function() {
     tabela.innerHTML = '<tr><td colspan="8">A carregar agendamentos...</td></tr>';
 
     try {
-        const response = await fetch(API_AGENDAMENTOS);
+        const response = await fetch(API_AGENDAMENTOS, {
+            headers: montarHeadersAuth(false)
+        });
+
+        if (response.status === 401 || response.status === 403) {
+            tratarSessaoExpirada(response.status);
+            return;
+        }
 
         if (response.ok) {
             const agendamentos = await response.json();
@@ -674,15 +874,15 @@ window.carregarAgendamentos = async function() {
         console.error('Erro na requisição:', error);
         tabela.innerHTML = '<tr><td colspan="8" style="color:red;">Erro ao conectar com o servidor.</td></tr>';
         mostrarMensagemAdmin(
-            `Erro ao conectar com o servidor (${DOM_JONNYS_CFG.API_BASE_URL || 'API'}).`,
+            `Erro ao conectar com o servidor (${API_BASE_URL || 'API'}).`,
             true
         );
     }
 };
 
 window.confirmarAgendamento = async function(id) {
-    if (!estaDesbloqueado()) {
-        mostrarMensagemAdmin('Desbloqueie o painel com o PIN primeiro.', true);
+    if (!estaAutenticado()) {
+        mostrarMensagemAdmin('Faça login primeiro.', true);
         return;
     }
 
@@ -695,8 +895,15 @@ window.confirmarAgendamento = async function(id) {
 
     try {
         const response = await fetch(`${API_AGENDAMENTOS}/${idNum}/confirmar`, {
-            method: 'PUT'
+            method: 'PUT',
+            headers: montarHeadersAuth(false)
         });
+
+        if (response.status === 401 || response.status === 403) {
+            acoesEmAndamento.delete(idNum);
+            tratarSessaoExpirada(response.status);
+            return;
+        }
 
         if (response.ok) {
             acoesEmAndamento.delete(idNum);
@@ -717,8 +924,8 @@ window.confirmarAgendamento = async function(id) {
 };
 
 window.cancelarAgendamento = async function(id) {
-    if (!estaDesbloqueado()) {
-        mostrarMensagemAdmin('Desbloqueie o painel com o PIN primeiro.', true);
+    if (!estaAutenticado()) {
+        mostrarMensagemAdmin('Faça login primeiro.', true);
         return;
     }
 
@@ -735,8 +942,15 @@ window.cancelarAgendamento = async function(id) {
 
     try {
         const response = await fetch(`${API_AGENDAMENTOS}/${idNum}`, {
-            method: 'DELETE'
+            method: 'DELETE',
+            headers: montarHeadersAuth(false)
         });
+
+        if (response.status === 401 || response.status === 403) {
+            acoesEmAndamento.delete(idNum);
+            tratarSessaoExpirada(response.status);
+            return;
+        }
 
         if (response.ok) {
             acoesEmAndamento.delete(idNum);
