@@ -4,13 +4,16 @@ import com.domjonnys.model.Agendamento;
 import com.domjonnys.model.Profissional;
 import com.domjonnys.repository.AgendamentoRepository;
 import com.domjonnys.repository.ProfissionalRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Optional;
@@ -20,6 +23,7 @@ import java.util.Set;
 @RequestMapping("/api/agendamentos")
 public class AgendamentoController {
 
+    private static final ZoneId ZONE_BR = ZoneId.of("America/Sao_Paulo");
     private static final LocalTime HORARIO_ABERTURA = LocalTime.of(9, 0);
     private static final LocalTime HORARIO_FECHAMENTO = LocalTime.of(19, 0);
 
@@ -77,6 +81,14 @@ public class AgendamentoController {
                     .body("Formato de horário inválido.");
         }
 
+        LocalDateTime agoraBR = LocalDateTime.now(ZONE_BR);
+        LocalDateTime dataHoraSolicitada = LocalDateTime.of(agendamento.getData(), horarioSolicitado);
+        if (!dataHoraSolicitada.isAfter(agoraBR)) {
+            return ResponseEntity
+                    .status(HttpStatus.BAD_REQUEST)
+                    .body("Não é permitido agendar em data ou horário que já passou.");
+        }
+
         if (horarioSolicitado.isBefore(HORARIO_ABERTURA) || horarioSolicitado.isAfter(HORARIO_FECHAMENTO)) {
             return ResponseEntity
                     .status(HttpStatus.BAD_REQUEST)
@@ -129,8 +141,14 @@ public class AgendamentoController {
             agendamento.setStatus("PENDENTE");
         }
 
-        Agendamento novoAgendamento = agendamentoRepository.save(agendamento);
-        return ResponseEntity.status(HttpStatus.CREATED).body(novoAgendamento);
+        try {
+            Agendamento novoAgendamento = agendamentoRepository.save(agendamento);
+            return ResponseEntity.status(HttpStatus.CREATED).body(novoAgendamento);
+        } catch (DataIntegrityViolationException ex) {
+            return ResponseEntity
+                    .status(HttpStatus.CONFLICT)
+                    .body("Este horário já está reservado para esta data.");
+        }
     }
 
     @GetMapping

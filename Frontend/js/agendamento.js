@@ -35,6 +35,27 @@ const FERIADOS_BR = new Set([
 let profissionaisAtivos = [];
 let enviandoAgendamento = false;
 
+function obterHojeISO() {
+    const agora = new Date();
+    const ano = agora.getFullYear();
+    const mes = String(agora.getMonth() + 1).padStart(2, '0');
+    const dia = String(agora.getDate()).padStart(2, '0');
+    return `${ano}-${mes}-${dia}`;
+}
+
+function horarioJaPassou(dataISO, horario) {
+    if (!dataISO || !horario) return false;
+    const hojeISO = obterHojeISO();
+    if (dataISO < hojeISO) return true;
+    if (dataISO > hojeISO) return false;
+
+    const agora = new Date();
+    const [h, m] = horario.split(':').map(Number);
+    const slotMinutos = h * 60 + m;
+    const agoraMinutos = agora.getHours() * 60 + agora.getMinutes();
+    return slotMinutos <= agoraMinutos;
+}
+
 function obterSessaoCliente() {
     try {
         const bruta = localStorage.getItem(SESSION_KEY);
@@ -205,17 +226,42 @@ async function atualizarDisponibilidadeHorarios() {
     const selectHorario = document.getElementById('horario');
     if (!selectProf || !inputData || !selectHorario) return;
 
+    const hojeISO = obterHojeISO();
+    inputData.min = hojeISO;
+
     const profissionalId = selectProf.value;
     const dataSelecionada = inputData.value;
     const bloqueadoPorDia = Boolean(dataSelecionada && ehDomingoOuFeriado(dataSelecionada));
+    const dataNoPassado = Boolean(dataSelecionada && dataSelecionada < hojeISO);
 
     Array.from(selectHorario.options).forEach((opt) => {
         if (!opt.value) return;
-        const labelBase = opt.dataset.labelBase || opt.textContent.replace(/\s*\(Ocupado\)$/i, '');
+        const labelBase = opt.dataset.labelBase || opt.textContent.replace(/\s*\((Ocupado|Passou)\)$/i, '');
         opt.dataset.labelBase = labelBase;
-        opt.textContent = labelBase;
-        opt.disabled = bloqueadoPorDia;
+
+        if (bloqueadoPorDia || dataNoPassado) {
+            opt.textContent = labelBase;
+            opt.disabled = true;
+            return;
+        }
+
+        if (horarioJaPassou(dataSelecionada, opt.value)) {
+            opt.textContent = `${labelBase} (Passou)`;
+            opt.disabled = true;
+            if (selectHorario.value === opt.value) {
+                selectHorario.value = '';
+            }
+        } else {
+            opt.textContent = labelBase;
+            opt.disabled = false;
+        }
     });
+
+    if (dataNoPassado) {
+        if (selectHorario.value) selectHorario.value = '';
+        mostrarMensagem('Não é permitido agendar em data que já passou.', true);
+        return;
+    }
 
     if (bloqueadoPorDia) {
         if (selectHorario.value) selectHorario.value = '';
@@ -238,6 +284,7 @@ async function atualizarDisponibilidadeHorarios() {
             agendamentos
                 .filter((ag) =>
                     ag.data === dataSelecionada &&
+                    ag.status !== 'CANCELADO' &&
                     String(ag.profissionalId ?? '') === String(profissionalId)
                 )
                 .map((ag) => ag.horario)
@@ -245,8 +292,16 @@ async function atualizarDisponibilidadeHorarios() {
 
         Array.from(selectHorario.options).forEach((opt) => {
             if (!opt.value) return;
-            const labelBase = opt.dataset.labelBase || opt.textContent;
-            if (ocupadosDoProfissional.has(opt.value)) {
+            const labelBase = opt.dataset.labelBase || opt.textContent.replace(/\s*\((Ocupado|Passou)\)$/i, '');
+            const passou = horarioJaPassou(dataSelecionada, opt.value);
+
+            if (passou) {
+                opt.disabled = true;
+                opt.textContent = `${labelBase} (Passou)`;
+                if (selectHorario.value === opt.value) {
+                    selectHorario.value = '';
+                }
+            } else if (ocupadosDoProfissional.has(opt.value)) {
                 opt.disabled = true;
                 opt.textContent = `${labelBase} (Ocupado)`;
                 if (selectHorario.value === opt.value) {
@@ -271,12 +326,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     const inputData = document.getElementById('data');
     const form = document.getElementById('formAgendamento');
 
+    if (inputData) {
+        inputData.min = obterHojeISO();
+        inputData.addEventListener('change', atualizarDisponibilidadeHorarios);
+    }
     if (selectProf) {
         selectProf.addEventListener('change', atualizarDisponibilidadeHorarios);
     }
-    if (inputData) {
-        inputData.addEventListener('change', atualizarDisponibilidadeHorarios);
-    }
+
+    await atualizarDisponibilidadeHorarios();
 
     if (!form) return;
 
@@ -298,6 +356,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (profissionaisAtivos.length > 0 && !profissionalIdBruto) {
             mostrarMensagem('Selecione um profissional para o agendamento.', true);
+            return;
+        }
+
+        if (horarioJaPassou(data, horario)) {
+            mostrarMensagem('Não é permitido agendar em data ou horário que já passou.', true);
+            await atualizarDisponibilidadeHorarios();
             return;
         }
 
@@ -342,6 +406,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             } else {
                 const erroTexto = await response.text();
                 mostrarMensagem(erroTexto || `Erro ao agendar (HTTP ${response.status}).`, true);
+                if (response.status === 409 || response.status === 400) {
+                    await atualizarDisponibilidadeHorarios();
+                }
             }
         } catch (error) {
             console.error('Erro ao enviar agendamento:', error);
